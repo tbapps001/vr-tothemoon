@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>인체 소화기관 VR 탐험 (깔끔한 해부학 에디션)</title>
+  <title>인체 소화기관 VR 탐험 (깔끔한 해부학 에디션 - 저속 멀미 방지 버전)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
@@ -58,6 +58,15 @@
     }
     .dpad-btn:active {
       transform: scale(0.94);
+    }
+    .speed-pill {
+      transition: all 0.16s ease;
+    }
+    .speed-pill.active {
+      background: rgba(14, 165, 233, 0.9);
+      border-color: rgba(186, 230, 253, 0.95);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(14, 165, 233, 0.45);
     }
   </style>
 </head>
@@ -150,9 +159,13 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-1.5">
-          <button id="btn-speed" class="glass-clean hover:bg-white/15 text-cyan-200 text-xs font-bold px-3 py-2.5 rounded-xl transition cursor-pointer">
-            ⚡ 1x 탐험
-          </button>
+          <div id="speed-selector" class="glass-clean rounded-xl p-1 flex items-center gap-1">
+            <span id="hud-speed-label" class="text-[11px] font-bold text-cyan-200 px-1.5">속도: 0.5x</span>
+            <button data-speed-idx="0" class="speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">0.2x</button>
+            <button data-speed-idx="1" class="speed-pill active text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">0.5x</button>
+            <button data-speed-idx="2" class="speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">1x</button>
+            <button data-speed-idx="3" class="speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">3x</button>
+          </div>
           <button id="btn-labels" class="glass-clean hover:bg-white/15 text-sky-200 text-xs font-bold px-3 py-2.5 rounded-xl transition cursor-pointer">
             🏷️ 표지판 ON
           </button>
@@ -198,9 +211,9 @@
     <!-- 하단 조작 안내 및 모바일 터치 패드 -->
     <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
       <div class="glass-clean rounded-xl px-3.5 py-2 text-[11px] text-slate-200/90 hidden md:block">
-        <b>Meta Quest:</b> 조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도(1x/3x) · 트리거/A 조명·재시작 · B/Y 표지판
+        <b>Meta Quest:</b> 조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도(0.2x~3x) · 트리거/A 조명·재시작 · B/Y 표지판
         <span class="mx-2 opacity-40">|</span>
-        <b>PC:</b> W/S 이동 · A/D 회전 · 드래그 360° 시점
+        <b>PC:</b> W/S 이동 · A/D 회전 · 1~4 속도(0.2x/0.5x/1x/3x) · 드래그 360° 시점
       </div>
 
       <div class="flex items-center gap-2 pointer-events-auto w-full sm:w-auto justify-center">
@@ -307,7 +320,18 @@
     let isFinished = false;
     let lastZoneId = 'mouth';
 
-    let speedMultiplier = 1; // 1x 탐험 / 3x 고속
+    // 4단계 멀미 방지 속도 프리셋 (기본값: 0.5x 저속 편안함)
+    const SPEED_PRESETS = [
+      { value: 0.2, short: '0.2x', label: '0.2x 초저속' },
+      { value: 0.5, short: '0.5x', label: '0.5x 저속' },
+      { value: 1.0, short: '1x',   label: '1x 표준' },
+      { value: 3.0, short: '3x',   label: '3x 고속' }
+    ];
+    let speedIndex = 1;
+    let speedMultiplier = SPEED_PRESETS[speedIndex].value;
+    let currentMoveVelocity = 0.0; // 부드러운 출발·정지 가감속 댐핑
+    let currentTurnVelocity = 0.0; // 완만한 회전 댐핑
+
     let walkBobPhase = 0.0;
     let userYawOffset = 0.0;
     let userPitchOffset = 0.0;
@@ -1416,7 +1440,9 @@
       const timeStr = formatTime(elapsedSeconds);
       const totalTissues = tissueMarkers.length;
       const obsCount = observedTissueIds.size;
-      const speedLabel = speedMultiplier === 3 ? '3x 고속' : '1x 탐험';
+      const preset = SPEED_PRESETS[speedIndex];
+      const speedLabel = `속도: ${preset.short}`;
+      const speedFullLabel = preset.label;
 
       const nearbyStr = activeNearbyTissue
         ? `${activeNearbyTissue.title} — ${activeNearbyTissue.role}`
@@ -1434,6 +1460,11 @@
       document.getElementById('hud-walked').textContent = `${totalWalkedMeters.toFixed(2)} m`;
       document.getElementById('hud-time').textContent = timeStr;
       document.getElementById('hud-observed').textContent = `${obsCount} / ${totalTissues}`;
+      document.getElementById('hud-speed-label').textContent = speedLabel;
+
+      document.querySelectorAll('#speed-selector .speed-pill').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.speedIdx) === speedIndex);
+      });
 
       document.querySelectorAll('#organ-jump-bar .jump-pill').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.jump === zone.id);
@@ -1458,13 +1489,13 @@
         ctx.textAlign = 'left';
         ctx.fillText(zone.name, 34, 60);
 
-        ctx.fillStyle = speedMultiplier === 3 ? 'rgba(14,165,233,0.34)' : 'rgba(255,255,255,0.12)';
-        roundRect(ctx, w - 196, 22, 162, 44, 14);
+        ctx.fillStyle = speedMultiplier <= 0.5 ? 'rgba(16,185,129,0.34)' : (speedMultiplier >= 3 ? 'rgba(244,63,94,0.34)' : 'rgba(14,165,233,0.34)');
+        roundRect(ctx, w - 246, 22, 212, 44, 14);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.font = '800 24px "Noto Sans KR", sans-serif';
+        ctx.font = '800 23px "Noto Sans KR", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`⚡ ${speedLabel}`, w - 115, 52);
+        ctx.fillText(`⚡ ${speedLabel} (${speedFullLabel.split(' ')[1]})`, w - 140, 52);
 
         // 1줄 과학 설명
         ctx.fillStyle = '#e2e8f0';
@@ -1516,7 +1547,7 @@
         ctx.font = '500 21px "Noto Sans KR", sans-serif';
         const hint = isFinished
           ? '🎉 완주! 트리거/A: 처음부터 다시 탐험 · B/Y: 표지판 토글'
-          : `조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도 · 트리거/A 조명 · B/Y 표지판(${labelsVisible ? 'ON' : 'OFF'})`;
+          : `조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도(0.2x~3x) · 트리거/A 조명 · B/Y 표지판(${labelsVisible ? 'ON' : 'OFF'})`;
         ctx.fillText(hint, 34, 368);
 
         vrHudTex.needsUpdate = true;
@@ -1540,21 +1571,21 @@
       } else {
         currentRigYaw = targetYaw;
       }
-
-      const bobY = isMoving ? Math.sin(walkBobPhase) * 0.028 : 0;
+      const bobScale = Math.min(1, Math.abs(currentMoveVelocity) * Math.min(1, speedMultiplier));
+      const bobY = isMoving ? Math.sin(walkBobPhase) * 0.024 * bobScale : 0;
       const vrOffset = renderer.xr.isPresenting ? -1.1 : 0;
       cameraRig.position.set(pos.x, pos.y + vrOffset + bobY, pos.z);
       cameraRig.rotation.set(0, currentRigYaw + userYawOffset, 0);
 
       if (!renderer.xr.isPresenting) {
-        camera.rotation.set(userPitchOffset, 0, 0);
-      }
+    function setSpeedByIndex(idx) {
+      speedIndex = ((idx % SPEED_PRESETS.length) + SPEED_PRESETS.length) % SPEED_PRESETS.length;
+      speedMultiplier = SPEED_PRESETS[speedIndex].value;
+      updateAllHUDs(true);
     }
 
     function toggleSpeed() {
-      speedMultiplier = speedMultiplier === 1 ? 3 : 1;
-      document.getElementById('btn-speed').textContent = speedMultiplier === 3 ? '⚡ 3x 고속' : '⚡ 1x 탐험';
-      updateAllHUDs(true);
+      setSpeedByIndex(speedIndex + 1);
     }
 
     function toggleHeadlamp() {
@@ -1579,6 +1610,8 @@
       const ratio = zoneId === 'stomach' ? 0.18 : 0.12;
       currentU = Math.max(0.005, Math.min(0.985, z.uStart + (z.uEnd - z.uStart) * ratio));
       prevAnatM = uToAnatomicalMeters(currentU);
+      currentMoveVelocity = 0.0;
+      currentTurnVelocity = 0.0;
       userYawOffset = 0;
       userPitchOffset = 0;
       isFinished = false;
@@ -1596,6 +1629,8 @@
       timerRunning = renderer.xr.isPresenting;
       isFinished = false;
       lastZoneId = 'mouth';
+      currentMoveVelocity = 0.0;
+      currentTurnVelocity = 0.0;
       userYawOffset = 0;
       userPitchOffset = 0;
       observedTissueIds.clear();
@@ -1672,6 +1707,10 @@
       if (e.code === 'KeyR') restartJourney();
       if (e.code === 'KeyF') toggleHeadlamp();
       if (e.code === 'KeyL') toggleLabels();
+      if (e.code === 'Digit1') setSpeedByIndex(0);
+      if (e.code === 'Digit2') setSpeedByIndex(1);
+      if (e.code === 'Digit3') setSpeedByIndex(2);
+      if (e.code === 'Digit4') setSpeedByIndex(3);
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleSpeed();
     });
 
@@ -1714,7 +1753,12 @@
     bindHoldBtn('btn-turn-left', 'left');
     bindHoldBtn('btn-turn-right', 'right');
 
-    document.getElementById('btn-speed').addEventListener('click', () => { initAudio(); toggleSpeed(); });
+    document.querySelectorAll('#speed-selector .speed-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        setSpeedByIndex(Number(btn.dataset.speedIdx));
+      });
+    });
     document.getElementById('btn-labels').addEventListener('click', () => { initAudio(); toggleLabels(); });
     document.getElementById('btn-headlamp').addEventListener('click', () => { initAudio(); toggleHeadlamp(); });
     document.getElementById('btn-restart').addEventListener('click', () => { initAudio(); restartJourney(); });
@@ -1819,21 +1863,28 @@
         moveInput = THREE.MathUtils.clamp(moveInput, -1, 1);
         turnInput = THREE.MathUtils.clamp(turnInput, -1, 1);
 
-        // 3) 경로 이동 및 누적 거리 계산
-        const isMoving = Math.abs(moveInput) > 0.01;
+        // 3) 부드러운 가감속 댐핑 적용 (VR 멀미 방지) 및 경로 이동·누적 거리 계산
+        currentMoveVelocity += (moveInput - currentMoveVelocity) * Math.min(1, dt * 5.0);
+        if (Math.abs(currentMoveVelocity) < 0.004 && moveInput === 0) currentMoveVelocity = 0;
+
+        currentTurnVelocity += (turnInput - currentTurnVelocity) * Math.min(1, dt * 6.0);
+        if (Math.abs(currentTurnVelocity) < 0.004 && turnInput === 0) currentTurnVelocity = 0;
+
+        const isMoving = Math.abs(currentMoveVelocity) > 0.005;
         if (isMoving) {
           if (!timerRunning && !isFinished) timerRunning = true;
           const baseSpeedU = 0.011;
-          currentU = THREE.MathUtils.clamp(currentU + moveInput * baseSpeedU * speedMultiplier * dt, 0.003, 0.990);
-          walkBobPhase += dt * 7.0 * Math.abs(moveInput) * (speedMultiplier === 3 ? 1.3 : 1.0);
+          currentU = THREE.MathUtils.clamp(currentU + currentMoveVelocity * baseSpeedU * speedMultiplier * dt, 0.003, 0.990);
+          walkBobPhase += dt * 6.2 * Math.abs(currentMoveVelocity) * Math.min(1.3, Math.max(0.4, speedMultiplier));
 
           const nowM = uToAnatomicalMeters(currentU);
           totalWalkedMeters += Math.abs(nowM - prevAnatM);
           prevAnatM = nowM;
         }
 
-        if (Math.abs(turnInput) > 0.01) {
-          userYawOffset -= turnInput * 1.45 * dt;
+        // 완만한 회전 속도 (VR 어지러움 완화)
+        if (Math.abs(currentTurnVelocity) > 0.005) {
+          userYawOffset -= currentTurnVelocity * 0.95 * dt;
         }
 
         if (timerRunning && !isFinished) {
