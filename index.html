@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>가상 로켓 지구-달 탐험 (WebXR)</title>
+  <!-- A-Frame 최신 안정 버전 (WebXR / Meta Quest 완벽 지원) -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #02040a;
+      font-family: 'Noto Sans KR', sans-serif;
+      user-select: none;
+    }
+    /* A-Frame 기본 VR 진입 버튼을 크고 눈에 띄게 스타일링 */
+    .a-enter-vr-button {
+      background: linear-gradient(135deg, #2563eb, #06b6d4) !important;
+      border-radius: 14px !important;
+      padding: 12px 20px !important;
+      font-weight: 700 !important;
+      box-shadow: 0 8px 25px rgba(6, 182, 212, 0.5) !important;
+      bottom: 24px !important;
+      right: 24px !important;
+      transition: transform 0.2s ease !important;
+    }
+    .a-enter-vr-button:hover {
+      transform: scale(1.06) !important;
+    }
+    .glass-hud {
+      background: rgba(10, 18, 36, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 교사용 / PC·태블릿 미러링 확인용 상단 2D HUD -->
+  <div id="hud-overlay" class="fixed top-0 left-0 right-0 z-50 p-3 sm:p-4 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+    <div class="glass-hud rounded-2xl px-4 py-2.5 text-white shadow-lg flex items-center gap-3 pointer-events-auto">
+      <div class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse" id="hud-status-dot"></div>
+      <div>
+        <div class="text-xs text-cyan-300 font-semibold tracking-wider">중학교 과학·우주 VR 체험</div>
+        <div class="text-sm sm:text-base font-bold" id="hud-title">발사 대기 중 · 지구 발사대</div>
+      </div>
+    </div>
+
+    <div class="glass-hud rounded-2xl px-4 py-2 text-white shadow-lg hidden md:flex items-center gap-6 text-sm">
+      <div>
+        <span class="text-slate-400 text-xs block">이동 거리</span>
+        <span class="font-bold text-cyan-300" id="hud-dist">0 km / 384,400 km</span>
+      </div>
+      <div>
+        <span class="text-slate-400 text-xs block">비행 속도</span>
+        <span class="font-bold text-amber-300" id="hud-speed">0 km/s (정지)</span>
+      </div>
+      <div>
+        <span class="text-slate-400 text-xs block">중력</span>
+        <span class="font-bold text-emerald-300" id="hud-gravity">1.00 G (지구)</span>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-audio-toggle" onclick="toggleAudio()" class="glass-hud hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+        🔊 엔진 사운드 켜짐
+      </button>
+      <button id="btn-2d-launch" onclick="handlePrimaryAction()" class="bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg transition cursor-pointer">
+        🚀 로켓 발사
+      </button>
+      <button onclick="resetMission()" class="glass-hud hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-semibold px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+        ↺ 초기화
+      </button>
+    </div>
+  </div>
+
+  <!-- PC/태블릿 조작 힌트 하단 바 -->
+  <div class="fixed bottom-4 left-4 z-40 glass-hud rounded-xl px-3.5 py-2 text-xs text-slate-300 pointer-events-none hidden sm:block">
+    💡 <b>PC/태블릿:</b> 화면 드래그로 둘러보기 · 버튼 클릭 &nbsp;|&nbsp; <b>오큘러스 VR:</b> 우측 하단 <b>[VR]</b> 버튼 터치 후 컨트롤러 트리거로 조작
+  </div>
+
+  <!-- A-Frame 3D / WebXR 씬 -->
+  <a-scene
+    id="vr-scene"
+    renderer="antialias: true; colorManagement: true; highRefreshRate: true;"
+    vr-mode-ui="enabled: true"
+    loading-screen="dotsColor: #38bdf8; backgroundColor: #02040a"
+    mission-controller>
+
+    <!-- 카메라 및 VR 컨트롤러 리그 (로켓 내부 조종석 시점) -->
+    <a-entity id="camera-rig" position="0 0 0">
+      <a-camera id="main-camera" position="0 1.45 0.35" look-controls="pointerLockEnabled: false" wasd-controls="enabled: false">
+        <!-- PC/태블릿 마우스 및 시선 보조 커서 -->
+        <a-entity
+          cursor="fuse: false; rayOrigin: mouse;"
+          raycaster="objects: .clickable; far: 60;">
+        </a-entity>
+      </a-camera>
+
+      <!-- Meta Quest 양손 컨트롤러 레이저 포인터 -->
+      <a-entity
+        id="left-hand"
+        laser-controls="hand: left"
+        raycaster="objects: .clickable; far: 60; lineColor: #38bdf8; lineOpacity: 0.85">
+      </a-entity>
+      <a-entity
+        id="right-hand"
+        laser-controls="hand: right"
+        raycaster="objects: .clickable; far: 60; lineColor: #38bdf8; lineOpacity: 0.85">
+      </a-entity>
+    </a-entity>
+
+    <!-- 360도 우주 배경 및 별자리 구체 -->
+    <a-sky id="space-sky" radius="450" material="shader: flat; side: back"></a-sky>
+
+    <!-- 3D 입체 별 입자 그룹 & 워프 가속 스피드 라인 컨테이너 -->
+    <a-entity id="starfield-container"></a-entity>
+    <a-entity id="warpline-container" visible="false"></a-entity>
+
+    <!-- 조명 시스템 -->
+    <a-entity id="ambient-light" light="type: ambient; color: #b8d4ff; intensity: 0.95"></a-entity>
+    <a-entity id="sun-light" light="type: directional; color: #fff8e7; intensity: 1.8" position="45 30 -35"></a-entity>
+    <a-entity id="cockpit-light" light="type: point; color: #38bdf8; intensity: 0.8; distance: 6" position="0 2.0 0"></a-entity>
+
+    <!-- =========================================================
+         천체 오브젝트 (지구, 달, 태양, 화성, 목성, 토성)
+         ========================================================= -->
+    <a-entity id="celestial-world">
+      <!-- 지구 (발사 시 아래에서 거대하게 보이다가 멀어지고, 달 도착 시 하늘에 떠 있음) -->
+      <a-entity id="earth-group" position="0 -26.5 -10">
+        <a-sphere id="earth-sphere" radius="25" segments-width="64" segments-height="64"></a-sphere>
+        <!-- 지구 대기권 푸른 글로우 층 -->
+        <a-sphere id="earth-atmosphere" radius="25.6" segments-width="48" segments-height="48"
+          material="color: #38bdf8; transparent: true; opacity: 0.22; side: back; shader: flat"></a-sphere>
+      </a-entity>
+
+      <!-- 지구 발사대 구조물 (출발 직후 아래로 멀어짐) -->
+      <a-entity id="launchpad-group" position="0 -1.2 -4.5">
+        <a-cylinder radius="6" height="0.4" color="#334155" position="0 0 0"></a-cylinder>
+        <a-box width="0.5" height="6.5" depth="0.5" color="#64748b" position="-3.2 3.1 -1.2"></a-box>
+        <a-box width="2.2" height="0.2" depth="0.3" color="#f59e0b" position="-2.0 4.5 -1.2"></a-box>
+        <a-box width="2.2" height="0.2" depth="0.3" color="#f59e0b" position="-2.0 2.5 -1.2"></a-box>
+        <!-- 발사 연기/불꽃 이펙트 -->
+        <a-sphere id="launch-plume" radius="1.4" position="0 -0.5 0" visible="false"
+          material="color: #fb923c; emissive: #ea580c; emissiveIntensity: 1.5; transparent: true; opacity: 0.85"></a-sphere>
+      </a-entity>
+
+      <!-- 달 (비행 중 다가오며, 착륙 시 발밑 지형과 크레이터가 됨) -->
+      <a-entity id="moon-group" position="0 38 -220">
+        <a-sphere id="moon-sphere" radius="18" segments-width="64" segments-height="64"></a-sphere>
+      </a-entity>
+
+      <!-- 달 착륙 후 주변 환경 (달 표면 크레이터, 성조기/태극기 탐사 깃발, 탐사 로봇) -->
+      <a-entity id="lunar-surface-env" visible="false" position="0 -1.6 0">
+        <!-- 울퉁불퉁한 달 표면 지평선 -->
+        <a-cylinder id="lunar-ground" radius="140" height="2" position="0 -1 0" segments-radial="64"></a-cylinder>
+        <!-- 크레이터 고리 장식들 -->
+        <a-torus radius="3.2" radius-tubular="0.22" rotation="90 0 0" position="-7 0.05 -11" color="#64748b"></a-torus>
+        <a-torus radius="5.0" radius-tubular="0.32" rotation="90 0 0" position="9 0.05 -16" color="#475569"></a-torus>
+        <a-torus radius="2.2" radius-tubular="0.16" rotation="90 0 0" position="-11 0.02 -4" color="#64748b"></a-torus>
+        <a-torus radius="6.5" radius-tubular="0.35" rotation="90 0 0" position="0 0.05 -28" color="#475569"></a-torus>
+
+        <!-- 달 착륙 기념 깃발 (우측 전방) -->
+        <a-entity position="3.6 0 -6.2" rotation="0 -25 0">
+          <a-cylinder radius="0.04" height="2.4" position="0 1.2 0" color="#e2e8f0" metalness="0.8"></a-cylinder>
+          <a-plane id="moon-flag" width="1.1" height="0.7" position="0.55 2.0 0" material="side: double"></a-plane>
+        </a-entity>
+
+        <!-- 달 하늘의 천체 관찰 포인트 (레이저로 클릭하면 과학 해설 표시) -->
+        <!-- 1. 달 하늘에 뜬 지구 (Earthrise) -->
+        <a-entity id="poi-earth" class="clickable" position="-14 14 -38" data-poi="earth">
+          <a-sphere id="earthrise-sphere" radius="4.6" segments-width="48" segments-height="48"></a-sphere>
+          <a-sphere radius="4.75" material="color: #38bdf8; transparent: true; opacity: 0.25; side: back; shader: flat"></a-sphere>
+          <a-ring radius-inner="5.2" radius-outer="5.5" color="#38bdf8" material="shader: flat; opacity: 0.85"></a-ring>
+          <a-plane id="label-poi-earth" width="7.5" height="1.5" position="0 -6.2 0" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+
+        <!-- 2. 고리 행성 토성 -->
+        <a-entity id="poi-saturn" class="clickable" position="22 16 -46" rotation="15 -20 22" data-poi="saturn">
+          <a-sphere radius="2.2" color="#eab308"></a-sphere>
+          <a-ring radius-inner="2.8" radius-outer="4.6" rotation="75 0 0" color="#fde047" material="side: double; opacity: 0.85"></a-ring>
+          <a-plane id="label-poi-saturn" width="6.5" height="1.3" position="0 -3.8 0" rotation="-15 20 -22" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+
+        <!-- 3. 붉은 행성 화성 -->
+        <a-entity id="poi-mars" class="clickable" position="-28 11 -30" data-poi="mars">
+          <a-sphere radius="1.6" color="#ef4444"></a-sphere>
+          <a-ring radius-inner="2.0" radius-outer="2.2" color="#fca5a5" material="shader: flat"></a-ring>
+          <a-plane id="label-poi-mars" width="6.0" height="1.3" position="0 -2.9 0" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+
+        <!-- 4. 까만 달 하늘과 별자리 해설 포인트 -->
+        <a-entity id="poi-stars" class="clickable" position="4 21 -42" data-poi="stars">
+          <a-octahedron radius="1.4" color="#a855f7" material="emissive: #7e22ce; emissiveIntensity: 0.8; wireframe: true"></a-octahedron>
+          <a-plane id="label-poi-stars" width="7.2" height="1.4" position="0 -2.4 0" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+      </a-entity>
+
+      <!-- 원경 태양 (강렬한 빛) -->
+      <a-entity position="55 32 -65">
+        <a-sphere radius="4.5" material="color: #fef08a; shader: flat"></a-sphere>
+        <a-sphere radius="6.5" material="color: #f59e0b; transparent: true; opacity: 0.3; shader: flat"></a-sphere>
+      </a-entity>
+    </a-entity>
+
+    <!-- =========================================================
+         로켓 조종석(Cockpit) 내부 구조 및 계기판 UI
+         ========================================================= -->
+    <a-entity id="cockpit-interior">
+      <!-- 조종석 바닥 및 좌석 베이스 -->
+      <a-cylinder radius="2.4" height="0.15" position="0 0 0" color="#0f172a"></a-cylinder>
+      <a-ring radius-inner="2.25" radius-outer="2.4" rotation="-90 0 0" position="0 0.08 0" color="#0284c7" material="shader: flat"></a-ring>
+
+      <!-- 파노라마 강화유리 프레임 (시야를 가리지 않는 슬림 구조) -->
+      <a-entity position="0 1.4 0">
+        <!-- 좌·우 기둥 프레임 -->
+        <a-cylinder radius="0.045" height="2.6" position="-1.55 0 -1.35" rotation="12 0 -10" color="#1e293b" metalness="0.7"></a-cylinder>
+        <a-cylinder radius="0.045" height="2.6" position="1.55 0 -1.35" rotation="12 0 10" color="#1e293b" metalness="0.7"></a-cylinder>
+        <!-- 상단 아치 프레임 -->
+        <a-torus radius="1.95" radius-tubular="0.04" arc="140" rotation="25 20 0" position="0 0.95 -0.8" color="#1e293b"></a-torus>
+      </a-entity>
+
+      <!-- 중앙 메인 계기판 콘솔 (앉은 눈높이 아래쪽 정면) -->
+      <a-entity id="main-console" position="0 0.88 -1.35" rotation="-28 0 0">
+        <!-- 콘솔 본체 -->
+        <a-box width="2.2" height="0.58" depth="0.35" color="#0f172a" metalness="0.6" roughness="0.3"></a-box>
+        <a-box width="2.24" height="0.04" depth="0.38" position="0 0.3 0" color="#38bdf8" material="shader: flat"></a-box>
+
+        <!-- 계기판 텔레메트리 스크린 (동적 한글 Canvas 텍스처) -->
+        <a-plane id="telemetry-screen" width="1.28" height="0.46" position="-0.36 0.02 0.185" material="shader: flat"></a-plane>
+
+        <!-- 대형 입체 [로켓 발사 / 액션] 버튼 -->
+        <a-entity id="vr-launch-btn" class="clickable" position="0.64 0.03 0.21">
+          <a-box id="vr-launch-btn-bg" width="0.68" height="0.38" depth="0.08" color="#e11d48"></a-box>
+          <a-plane id="vr-launch-btn-label" width="0.64" height="0.34" position="0 0 0.045" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+      </a-entity>
+
+      <!-- 상단 헤드업 디스플레이 (HUD 안내 패널 - 카운트다운 및 비행 단계 메시지) -->
+      <a-entity id="upper-hud-group" position="0 2.08 -1.65" rotation="14 0 0">
+        <a-plane id="upper-hud-screen" width="1.95" height="0.42" material="shader: flat; transparent: true"></a-plane>
+      </a-entity>
+
+      <!-- 좌측 보조 과학 해설 패널 (달 착륙 후 천체 클릭 시 상세 과학 정보 표시) -->
+      <a-entity id="science-board-group" position="-1.42 1.35 -1.15" rotation="0 42 0">
+        <a-plane id="science-board-screen" width="1.15" height="0.82" material="shader: flat; transparent: true"></a-plane>
+      </a-entity>
+
+      <!-- 우측 체험 컨트롤 패널 (달 중력 점프, 지구로 귀환 버튼) -->
+      <a-entity id="action-board-group" position="1.42 1.35 -1.15" rotation="0 -42 0">
+        <a-plane id="action-board-bg" width="1.12" height="0.82" material="shader: flat; transparent: true"></a-plane>
+
+        <!-- 버튼 1: 달 중력(1/6G) 점프 체험 -->
+        <a-entity id="vr-jump-btn" class="clickable" position="0 0.06 0.03">
+          <a-box id="vr-jump-btn-box" width="0.92" height="0.22" depth="0.04" color="#0284c7"></a-box>
+          <a-plane id="vr-jump-btn-label" width="0.88" height="0.19" position="0 0 0.025" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+
+        <!-- 버튼 2: 지구로 귀환 (다시 출발) -->
+        <a-entity id="vr-reset-btn" class="clickable" position="0 -0.22 0.03">
+          <a-box width="0.92" height="0.22" depth="0.04" color="#334155"></a-box>
+          <a-plane id="vr-reset-btn-label" width="0.88" height="0.19" position="0 0 0.025" material="shader: flat; transparent: true"></a-plane>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 전역 상태 및 미션 데이터 관리
+     * ============================================================================
+     */
+    const MISSION_STATE = {
+      IDLE: 'IDLE',           // 발사 대기 중
+      COUNTDOWN: 'COUNTDOWN', // 3, 2, 1 카운트다운
+      FLIGHT: 'FLIGHT',       // 10초 지구 -> 달 비행 시퀀스
+      MOON_LANDED: 'MOON'     // 달 착륙 완료 및 관찰 모드
+    };
+
+    let currentState = MISSION_STATE.IDLE;
+    let flightElapsed = 0;         // 비행 경과 시간 (0 ~ 10초)
+    const TOTAL_FLIGHT_SEC = 10.0; // 총 비행 시간: 10초
+    const EARTH_MOON_KM = 384400;  // 지구-달 평균 거리 (km)
+
+    // 달 중력 점프 상태
+    let isJumping = false;
+    let jumpElapsed = 0;
+    const JUMP_DURATION = 3.2;     // 1/6 중력이라 체공 시간이 길고 느림
+
+    // Web Audio API 엔진 사운드 상태
+    let audioCtx = null;
+    let engineGain = null;
+    let engineFilter = null;
+    let isAudioEnabled = true;
+
+    // 동적 Canvas 텍스처 참조 저장소
+    const uiCanvases = {};
+
+    // 천체 관찰 과학 해설 데이터 (중학생 눈높이)
+    const POI_INFO = {
+      default: {
+        title: '우주 항해 가이드',
+        lines: [
+          '• 지구에서 달까지의 실제 거리는',
+          '  약 384,400 km(지구 둘레의 약 9.6바퀴)입니다.',
+          '• 실제 우주선은 약 3일이 걸리지만,',
+          '  본 체험에서는 워프 가속으로 10초 만에',
+          '  달까지 이동하는 과정을 경험합니다.'
+        ]
+      },
+      earth: {
+        title: '달 하늘에 뜬 지구 (Earthrise)',
+        lines: [
+          '• 달에서 본 지구는 지구에서 본 보름달보다',
+          '  지름이 약 4배, 면적은 16배 더 크게 보입니다.',
+          '• 바다의 푸른빛과 흰 구름 덕분에',
+          '  달보다 훨씬 밝게 빛납니다.',
+          '• 달은 항상 같은 면만 지구를 향하므로',
+          '  달 하늘의 거의 같은 위치에 떠 있습니다.'
+        ]
+      },
+      stars: {
+        title: '까만 달 하늘과 반짝이는 별',
+        lines: [
+          '• 달에는 공기와 대기가 거의 없습니다.',
+          '• 태양 빛을 산란시키는 공기가 없기 때문에',
+          '  태양이 떠 있는 낮에도 하늘이 새까맣고',
+          '  수많은 별과 은하수를 선명하게 볼 수 있습니다.',
+          '• 대기의 흔들림이 없어 별이 깜빡이지 않습니다.'
+        ]
+      },
+      saturn: {
+        title: '아름다운 고리를 가진 토성',
+        lines: [
+          '• 태양계에서 두 번째로 큰 행성으로,',
+          '  얼음과 암석 조각으로 이루어진 거대한',
+          '  고리를 가지고 있습니다.',
+          '• 대기가 없는 달에서는 망원경 관측 시',
+          '  지구보다 훨씬 선명한 행성을 볼 수 있습니다.'
+        ]
+      },
+      mars: {
+        title: '붉은 행성 화성',
+        lines: [
+          '• 표면에 산화철(녹슨 철 성분)이 많아',
+          '  붉게 보이는 지구형 행성입니다.',
+          '• 인류가 달 다음으로 유인 탐사를 추진하는',
+          '  가장 유력한 우주 탐사 목표입니다.'
+        ]
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 2. 절차적(Procedural) 고해상도 텍스처 생성기 (외부 URL 없이 100% 자체 생성)
+     * ============================================================================
+     */
+    function createEarthTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // 깊은 바다 그라데이션
+      const oceanGrad = ctx.createLinearGradient(0, 0, 0, 512);
+      oceanGrad.addColorStop(0, '#0c4a6e');
+      oceanGrad.addColorStop(0.5, '#0284c7');
+      oceanGrad.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // 대륙 패치 생성 (유라시아, 아프리카, 아메리카 등 상징적 형상)
+      const continents = [
+        { x: 220, y: 180, rx: 95, ry: 65, color: '#15803d' },
+        { x: 270, y: 310, rx: 65, ry: 85, color: '#166534' },
+        { x: 540, y: 165, rx: 145, ry: 75, color: '#15803d' },
+        { x: 560, y: 290, rx: 75, ry: 95, color: '#a16207' },
+        { x: 780, y: 170, rx: 110, ry: 65, color: '#16a34a' },
+        { x: 820, y: 350, rx: 55, ry: 40, color: '#ca8a04' }
+      ];
+
+      continents.forEach((c, idx) => {
+        ctx.fillStyle = c.color;
+        for (let i = 0; i < 18; i++) {
+          const angle = (i / 18) * Math.PI * 2;
+          const dist = (Math.sin(i * 3 + idx) * 0.35 + 0.65);
+          const px = c.x + Math.cos(angle) * c.rx * dist * 0.6;
+          const py = c.y + Math.sin(angle) * c.ry * dist * 0.6;
+          const r = (c.rx + c.ry) * 0.24 * dist;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // 극지방 빙하
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 1024, 34);
+      ctx.fillRect(0, 476, 1024, 36);
+
+      // 소용돌이 구름층
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+      for (let i = 0; i < 110; i++) {
+        const cx = (i * 97) % 1024;
+        const cy = 45 + ((i * 53) % 420);
+        const rw = 35 + (i % 65);
+        const rh = 8 + (i % 14);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rw, rh, (i % 5) * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createMoonTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      // 달 표면 기본 회색조
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, 0, 1024, 512);
+
+      // 달의 바다(어두운 현무암 지대)
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.45)';
+      const maria = [
+        [300, 180, 110], [430, 210, 95], [580, 160, 130],
+        [720, 260, 100], [210, 300, 85], [860, 190, 90]
+      ];
+      maria.forEach(([x, y, r]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 크레이터 (운석 구덩이) 명암 표현
+      for (let i = 0; i < 240; i++) {
+        const x = (i * 137) % 1024;
+        const y = (i * 89) % 512;
+        const r = 4 + (i % 26);
+
+        // 바깥 테두리 밝은 림
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 내부 그림자
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.35)';
+        ctx.beginPath();
+        ctx.arc(x + 1.5, y + 1.5, r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createSpaceSkyTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2048;
+      canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      // 깊은 심우주 배경
+      ctx.fillStyle = '#02040a';
+      ctx.fillRect(0, 0, 2048, 1024);
+
+      // 대각선 은하수 성운 띠
+      ctx.save();
+      ctx.translate(1024, 512);
+      ctx.rotate(-0.35);
+      const milkyGrad = ctx.createLinearGradient(0, -180, 0, 180);
+      milkyGrad.addColorStop(0, 'rgba(30, 58, 138, 0)');
+      milkyGrad.addColorStop(0.35, 'rgba(56, 189, 248, 0.11)');
+      milkyGrad.addColorStop(0.5, 'rgba(192, 132, 252, 0.16)');
+      milkyGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.11)');
+      milkyGrad.addColorStop(1, 'rgba(30, 58, 138, 0)');
+      ctx.fillStyle = milkyGrad;
+      ctx.fillRect(-1300, -180, 2600, 360);
+      ctx.restore();
+
+      // 수천 개의 별 렌더링
+      for (let i = 0; i < 3200; i++) {
+        const x = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * 2048;
+        const y = (Math.sin(i * 78.233) * 29471.123 % 1 + 1) % 1 * 1024;
+        const size = (i % 19 === 0) ? 2.3 : (i % 5 === 0 ? 1.4 : 0.8);
+        const colors = ['#ffffff', '#bae6fd', '#fef08a', '#fbcfe8'];
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.globalAlpha = 0.45 + (i % 55) / 100;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1.0;
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createFlagTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 320;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 512, 320);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 504, 312);
+
+      // 태극 문양
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(256, 160, 68, Math.PI, 0);
+      ctx.fill();
+
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.arc(256, 160, 68, 0, Math.PI);
+      ctx.fill();
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(222, 160, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1d4ed8';
+      ctx.beginPath();
+      ctx.arc(290, 160, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 하단 학교/탐사 문구
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 26px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('대한민국 우주탐사대 · 달 착륙 기념', 256, 282);
+
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    /**
+     * ============================================================================
+     * 3. 한글 깨짐 없는 고해상도 3D Canvas UI 패널 생성 및 업데이트
+     * ============================================================================
+     */
+    function setupDynamicPanel(planeSelector, key, width, height) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearFilter;
+
+      const el = document.querySelector(planeSelector);
+      if (el) {
+        el.setAttribute('material', 'src', texture);
+      }
+      uiCanvases[key] = { canvas, ctx, texture };
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // (1) 중앙 메인 계기판 텔레메트리 업데이트
+    function updateTelemetryUI(statusText, distKm, speedText, gravityText, progressRatio) {
+      const panel = uiCanvases.telemetry;
+      if (!panel) return;
+      const { canvas, ctx, texture } = panel;
+      const w = canvas.width, h = canvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#091224';
+      roundRect(ctx, 4, 4, w - 8, h - 8, 22);
+      ctx.fill();
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // 상단 상태 타이틀
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 30px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`● 상태: ${statusText}`, 34, 54);
+
+      // 거리 정보
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 28px "Noto Sans KR", sans-serif';
+      ctx.fillText(`이동 거리: ${Math.round(distKm).toLocaleString()} km / 384,400 km`, 34, 108);
+
+      // 진행률 게이지 바
+      ctx.fillStyle = '#1e293b';
+      roundRect(ctx, 34, 128, w - 68, 26, 12);
+      ctx.fill();
+
+      const fillW = Math.max(16, (w - 68) * Math.min(1, Math.max(0, progressRatio)));
+      const barGrad = ctx.createLinearGradient(34, 0, w - 34, 0);
+      barGrad.addColorStop(0, '#0ea5e9');
+      barGrad.addColorStop(1, '#22c55e');
+      ctx.fillStyle = barGrad;
+      roundRect(ctx, 34, 128, fillW, 26, 12);
+      ctx.fill();
+
+      // 하단 속도 및 중력 수치
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 25px "Noto Sans KR", sans-serif';
+      ctx.fillText(`속도: ${speedText}`, 34, 198);
+
+      ctx.fillStyle = '#34d399';
+      ctx.textAlign = 'right';
+      ctx.fillText(`중력: ${gravityText}`, w - 34, 198);
+
+      texture.needsUpdate = true;
+    }
+
+    // (2) 메인 발사 버튼 텍스트 업데이트
+    function updateLaunchButtonUI(mainText, subText, bgColor) {
+      const btnBg = document.querySelector('#vr-launch-btn-bg');
+      if (btnBg) btnBg.setAttribute('color', bgColor);
+
+      const panel = uiCanvases.launchBtn;
+      if (!panel) return;
+      const { canvas, ctx, texture } = panel;
+      const w = canvas.width, h = canvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 44px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(mainText, w / 2, h / 2 - 4);
+
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
+      ctx.fillText(subText, w / 2, h / 2 + 38);
+
+      texture.needsUpdate = true;
+    }
+
+    // (3) 상단 HUD 메시지 배너 업데이트
+    function updateUpperHudUI(headline, subline, accentColor = '#38bdf8') {
+      const panel = uiCanvases.upperHud;
+      if (!panel) return;
+      const { canvas, ctx, texture } = panel;
+      const w = canvas.width, h = canvas.height;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(9, 17, 34, 0.86)';
+      roundRect(ctx, 6, 6, w - 12, h - 12, 24);
+      ctx.fill();
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 38px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(headline, w / 2, 74);
+
+      ctx.fillStyle = accentColor;
+      ctx.font = 'bold 26px "Noto Sans KR", sans-serif';
+      ctx.fillText(subline, w / 2, 126);
+
+      texture.needsUpdate = true;
+    }
+
+    // (4) 좌측 과학 해설 보드 업데이트
+    function updateScienceBoardUI(poiKey) {
+      const panel = uiCanvases.scienceBoard;
+      if (!panel) return;
+      const { canvas, ctx, texture } = panel;
+      const w = canvas.width, h = canvas.height;
+      const data = POI_INFO[poiKey] || POI_INFO.default;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(11, 21, 42, 0.9)';
+      roundRect(ctx, 6, 6, w - 12, h - 12, 26);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // 헤더
+      ctx.fillStyle = '#0284c7';
+      roundRect(ctx, 24, 24, w - 48, 64, 16);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 30px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(data.title, w / 2, 67);
+
+      // 본문
+      ctx.fillStyle = '#f1f5f9';
+      ctx.font = '600 24px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'left';
+      data.lines.forEach((line, idx) => {
+        ctx.fillText(line, 34, 138 + idx * 44);
+      });
+
+      texture.needsUpdate = true;
+    }
+
+    // (5) 우측 달 체험 패널 및 버튼 라벨 초기화
+    function setupRightActionBoard() {
+      const panel = uiCanvases.actionBg;
+      if (panel) {
+        const { canvas, ctx, texture } = panel;
+        const w = canvas.width, h = canvas.height;
+        ctx.fillStyle = 'rgba(11, 21, 42, 0.9)';
+        roundRect(ctx, 6, 6, w - 12, h - 12, 26);
+        ctx.fill();
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#4ade80';
+        ctx.font = '900 28px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('달 표면 탐사 조작반', w / 2, 62);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 20px "Noto Sans KR", sans-serif';
+        ctx.fillText('고개를 돌려 하늘의 천체를 가리켜 보세요!', w / 2, 102);
+        texture.needsUpdate = true;
+      }
+
+      drawSimpleLabel(uiCanvases.jumpBtn, '🧑‍🚀 달 중력 점프 체험 (1/6 G)', '#ffffff', 25);
+      drawSimpleLabel(uiCanvases.resetBtn, '🌍 지구 발사대로 귀환하기', '#e2e8f0', 25);
+
+      // 달 하늘 POI 라벨
+      drawTagLabel(uiCanvases.tagEarth, '🌍 달 하늘의 지구 (클릭)');
+      drawTagLabel(uiCanvases.tagSaturn, '🪐 토성 고리 (클릭)');
+      drawTagLabel(uiCanvases.tagMars, '🔴 화성 (클릭)');
+      drawTagLabel(uiCanvases.tagStars, '✨ 까만 달 하늘과 별 (클릭)');
+    }
+
+    function drawSimpleLabel(panel, text, color, fontSize) {
+      if (!panel) return;
+      const { canvas, ctx, texture } = panel;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = color;
+      ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + fontSize * 0.35);
+      texture.needsUpdate = true;
+    }
+
+    function drawTagLabel(panel, text) {
+      if (!panel) return;
+      const { canvas, ctx, texture } = panel;
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      roundRect(ctx, 4, 4, w - 8, h - 8, 20);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 32px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, w / 2, h / 2 + 11);
+      texture.needsUpdate = true;
+    }
+
+    /**
+     * ============================================================================
+     * 4. Web Audio API 기반 로켓 엔진 럼블 및 효과음 합성기 (외부 음원 파일 불필요)
+     * ============================================================================
+     */
+    function initAudio() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      // 브라운 노이즈(저음 웅장한 로켓 추진음) 생성
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = output[i];
+        output[i] *= 3.2;
+      }
+
+      const whiteNoise = audioCtx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      engineFilter = audioCtx.createBiquadFilter();
+      engineFilter.type = 'lowpass';
+      engineFilter.frequency.value = 120;
+
+      engineGain = audioCtx.createGain();
+      engineGain.gain.value = 0.0;
+
+      whiteNoise.connect(engineFilter);
+      engineFilter.connect(engineGain);
+      engineGain.connect(audioCtx.destination);
+      whiteNoise.start(0);
+    }
+
+    function setEngineSound(volume, freq) {
+      if (!audioCtx || !engineGain) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const targetVol = isAudioEnabled ? volume : 0;
+      engineGain.gain.setTargetAtTime(targetVol, audioCtx.currentTime, 0.15);
+      engineFilter.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.2);
+    }
+
+    function playBeep(freq, duration = 0.15, type = 'sine') {
+      if (!isAudioEnabled) return;
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function toggleAudio() {
+      isAudioEnabled = !isAudioEnabled;
+      const btn = document.getElementById('btn-audio-toggle');
+      btn.textContent = isAudioEnabled ? '🔊 엔진 사운드 켜짐' : '🔇 사운드 음소거';
+      if (!isAudioEnabled && engineGain) {
+        engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. 미션 진행 로직 (발사 카운트다운 -> 10초 비행 -> 달 착륙 및 체험)
+     * ============================================================================
+     */
+    function handlePrimaryAction() {
+      if (currentState === MISSION_STATE.IDLE) {
+        startLaunchSequence();
+      } else if (currentState === MISSION_STATE.MOON_LANDED) {
+        triggerMoonJump();
+      }
+    }
+
+    function startLaunchSequence() {
+      if (currentState !== MISSION_STATE.IDLE) return;
+      initAudio();
+      currentState = MISSION_STATE.COUNTDOWN;
+
+      updateLaunchButtonUI('카운트다운', '잠시 후 발사!', '#d97706');
+      document.getElementById('btn-2d-launch').textContent = '⏳ 카운트다운 중...';
+
+      let count = 3;
+      playBeep(520, 0.18);
+      updateUpperHudUI(`발사 카운트다운 : ${count}`, '안전벨트를 확인하세요! 엔진 점화 준비 중...', '#f59e0b');
+      document.getElementById('hud-title').textContent = `발사 카운트다운 : ${count}초 전`;
+
+      const timer = setInterval(() => {
+        if (currentState !== MISSION_STATE.COUNTDOWN) {
+          clearInterval(timer);
+          return;
+        }
+        count--;
+        if (count > 0) {
+          playBeep(520, 0.18);
+          updateUpperHudUI(`발사 카운트다운 : ${count}`, '추진 연료 압력 정상 · 발사 1단계 점화', '#f59e0b');
+          document.getElementById('hud-title').textContent = `발사 카운트다운 : ${count}초 전`;
+        } else {
+          clearInterval(timer);
+          playBeep(880, 0.45, 'triangle');
+          beginFlight();
+        }
+      }, 900);
+    }
+
+    function beginFlight() {
+      currentState = MISSION_STATE.FLIGHT;
+      flightElapsed = 0;
+
+      document.querySelector('#launch-plume').setAttribute('visible', true);
+      document.querySelector('#warpline-container').setAttribute('visible', true);
+      updateLaunchButtonUI('비행 진행 중', '달까지 10초 워프', '#0284c7');
+      document.getElementById('btn-2d-launch').textContent = '🛸 달로 비행 중...';
+
+      setEngineSound(0.45, 180);
+    }
+
+    function completeMoonLanding() {
+      currentState = MISSION_STATE.MOON_LANDED;
+      setEngineSound(0, 80);
+      playBeep(660, 0.25);
+      setTimeout(() => playBeep(880, 0.4), 180);
+
+      // 비행 연출 요소 정리 및 달 표면 환경 활성화
+      document.querySelector('#launch-plume').setAttribute('visible', false);
+      document.querySelector('#warpline-container').setAttribute('visible', false);
+      document.querySelector('#launchpad-group').setAttribute('visible', false);
+      document.querySelector('#moon-group').setAttribute('visible', false);
+      document.querySelector('#earth-group').setAttribute('visible', false);
+
+      // 달 표면 환경 및 달 하늘의 지구(Earthrise) 표시
+      document.querySelector('#lunar-surface-env').setAttribute('visible', true);
+
+      // 계기판 및 HUD 최종 갱신
+      updateTelemetryUI('달 표면 착륙 완료!', EARTH_MOON_KM, '0 km/s (착륙)', '0.16 G (지구의 1/6)', 1.0);
+      updateUpperHudUI('🎉 달 표면 착륙 성공! 고개를 돌려 하늘의 지구를 보세요', '달에는 공기가 없어 낮에도 하늘이 까맣고 별이 보입니다', '#22c55e');
+      updateLaunchButtonUI('달 중력 점프', '클릭하여 1/6G 체험', '#16a34a');
+
+      updateScienceBoardUI('earth');
+
+      // 상단 2D HUD 갱신
+      document.getElementById('hud-title').textContent = '달 착륙 완료 · 달에서 본 지구 관찰 중';
+      document.getElementById('hud-dist').textContent = '384,400 km / 384,400 km';
+      document.getElementById('hud-speed').textContent = '0 km/s (착륙 완료)';
+      document.getElementById('hud-gravity').textContent = '0.16 G (달 중력)';
+      document.getElementById('btn-2d-launch').textContent = '🧑‍🚀 달 중력 점프';
+    }
+
+    function triggerMoonJump() {
+      if (currentState !== MISSION_STATE.MOON_LANDED || isJumping) return;
+      isJumping = true;
+      jumpElapsed = 0;
+      playBeep(440, 0.2);
+      updateUpperHudUI('🧑‍🚀 달 중력(1/6 G) 점프 체험 중!', '지구보다 중력이 6배 약해 천천히 높이 떠올랐다가 내려옵니다', '#38bdf8');
+    }
+
+    function resetMission() {
+      currentState = MISSION_STATE.IDLE;
+      flightElapsed = 0;
+      isJumping = false;
+      jumpElapsed = 0;
+      setEngineSound(0, 80);
+
+      // 시점 위치 초기화
+      document.querySelector('#camera-rig').setAttribute('position', '0 0 0');
+      document.querySelector('#cockpit-interior').setAttribute('position', '0 0 0');
+
+      // 지구 및 발사대 초기 위치 복원
+      const earthGroup = document.querySelector('#earth-group');
+      earthGroup.setAttribute('visible', true);
+      earthGroup.setAttribute('position', '0 -26.5 -10');
+      earthGroup.setAttribute('scale', '1 1 1');
+
+      const launchpad = document.querySelector('#launchpad-group');
+      launchpad.setAttribute('visible', true);
+      launchpad.setAttribute('position', '0 -1.2 -4.5');
+      document.querySelector('#launch-plume').setAttribute('visible', false);
+
+      const moonGroup = document.querySelector('#moon-group');
+      moonGroup.setAttribute('visible', true);
+      moonGroup.setAttribute('position', '0 38 -220');
+      moonGroup.setAttribute('scale', '1 1 1');
+
+      document.querySelector('#warpline-container').setAttribute('visible', false);
+      document.querySelector('#lunar-surface-env').setAttribute('visible', false);
+
+      // UI 텍스트 초기화
+      updateTelemetryUI('지구 발사대 대기 중', 0, '0 km/s (정지)', '1.00 G (지구)', 0);
+      updateUpperHudUI('🚀 가상 로켓 탑승 완료 · 발사 준비 대기 중', '중앙 콘솔의 빨간색 [로켓 발사] 버튼을 눌러주세요!', '#38bdf8');
+      updateLaunchButtonUI('로켓 발사', '출발 (10초 여정)', '#e11d48');
+      updateScienceBoardUI('default');
+
+      document.getElementById('hud-title').textContent = '발사 대기 중 · 지구 발사대';
+      document.getElementById('hud-dist').textContent = '0 km / 384,400 km';
+      document.getElementById('hud-speed').textContent = '0 km/s (정지)';
+      document.getElementById('hud-gravity').textContent = '1.00 G (지구)';
+      document.getElementById('btn-2d-launch').textContent = '🚀 로켓 발사';
+    }
+
+    /**
+     * ============================================================================
+     * 6. A-Frame 메인 애니메이션 및 인터랙션 컴포넌트
+     * ============================================================================
+     */
+    AFRAME.registerComponent('mission-controller', {
+      init: function () {
+        // 1) 절차적 천체 텍스처 적용
+        const earthTex = createEarthTexture();
+        const moonTex = createMoonTexture();
+        const skyTex = createSpaceSkyTexture();
+        const flagTex = createFlagTexture();
+
+        document.querySelector('#earth-sphere').getObject3D('mesh').material =
+          new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.65, metalness: 0.05 });
+
+        document.querySelector('#earthrise-sphere').getObject3D('mesh').material =
+          new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.6, emissive: new THREE.Color('#0c4a6e'), emissiveIntensity: 0.25 });
+
+        document.querySelector('#moon-sphere').getObject3D('mesh').material =
+          new THREE.MeshStandardMaterial({ map: moonTex, roughness: 0.92, metalness: 0.02 });
+
+        document.querySelector('#lunar-ground').getObject3D('mesh').material =
+          new THREE.MeshStandardMaterial({ map: moonTex, roughness: 0.95 });
+
+        document.querySelector('#space-sky').getObject3D('mesh').material.map = skyTex;
+        document.querySelector('#space-sky').getObject3D('mesh').material.needsUpdate = true;
+
+        document.querySelector('#moon-flag').getObject3D('mesh').material.map = flagTex;
+        document.querySelector('#moon-flag').getObject3D('mesh').material.needsUpdate = true;
+
+        // 2) 동적 한글 Canvas UI 초기화
+        setupDynamicPanel('#telemetry-screen', 'telemetry', 900, 320);
+        setupDynamicPanel('#vr-launch-btn-label', 'launchBtn', 512, 260);
+        setupDynamicPanel('#upper-hud-screen', 'upperHud', 1100, 220);
+        setupDynamicPanel('#science-board-screen', 'scienceBoard', 760, 540);
+        setupDynamicPanel('#action-board-bg', 'actionBg', 740, 540);
+        setupDynamicPanel('#vr-jump-btn-label', 'jumpBtn', 600, 140);
+        setupDynamicPanel('#vr-reset-btn-label', 'resetBtn', 600, 140);
+
+        setupDynamicPanel('#label-poi-earth', 'tagEarth', 560, 110);
+        setupDynamicPanel('#label-poi-saturn', 'tagSaturn', 480, 100);
+        setupDynamicPanel('#label-poi-mars', 'tagMars', 440, 100);
+        setupDynamicPanel('#label-poi-stars', 'tagStars', 540, 110);
+
+        setupRightActionBoard();
+        resetMission();
+
+        // 3) 워프 가속 스피드 라인 미리 생성
+        const warpContainer = document.querySelector('#warpline-container');
+        for (let i = 0; i < 90; i++) {
+          const line = document.createElement('a-cylinder');
+          const angle = Math.random() * Math.PI * 2;
+          const radius = 3.2 + Math.random() * 14;
+          const x = Math.cos(angle) * radius;
+          const y = 1.5 + Math.sin(angle) * radius;
+          const z = -5 - Math.random() * 60;
+          line.setAttribute('radius', '0.025');
+          line.setAttribute('height', '4.5');
+          line.setAttribute('rotation', '90 0 0');
+          line.setAttribute('position', `${x} ${y} ${z}`);
+          line.setAttribute('material', 'color: #7dd3fc; shader: flat; transparent: true; opacity: 0.7');
+          warpContainer.appendChild(line);
+        }
+
+        // 4) VR 컨트롤러 & 마우스 클릭 이벤트 연결
+        document.querySelector('#vr-launch-btn').addEventListener('click', () => {
+          handlePrimaryAction();
+        });
+        document.querySelector('#vr-jump-btn').addEventListener('click', () => {
+          triggerMoonJump();
+        });
+        document.querySelector('#vr-reset-btn').addEventListener('click', () => {
+          resetMission();
+        });
+
+        // 달 하늘 천체 POI 클릭 시 과학 해설 패널 업데이트
+        document.querySelectorAll('[data-poi]').forEach(el => {
+          el.addEventListener('click', () => {
+            const poiKey = el.getAttribute('data-poi');
+            playBeep(740, 0.14);
+            updateScienceBoardUI(poiKey);
+          });
+        });
+      },
+
+      tick: function (time, timeDelta) {
+        const dt = Math.min(timeDelta / 1000, 0.1);
+
+        // 지구 천천히 자전
+        const earthMesh = document.querySelector('#earth-sphere');
+        if (earthMesh) earthMesh.object3D.rotation.y += dt * 0.04;
+        const earthriseMesh = document.querySelector('#earthrise-sphere');
+        if (earthriseMesh) earthriseMesh.object3D.rotation.y += dt * 0.05;
+
+        // -----------------------------------------------------------
+        // [상태 1] 지구 -> 달 10초 비행 시퀀스 애니메이션
+        // -----------------------------------------------------------
+        if (currentState === MISSION_STATE.FLIGHT) {
+          flightElapsed += dt;
+          const t = Math.min(flightElapsed / TOTAL_FLIGHT_SEC, 1.0); // 0.0 ~ 1.0
+
+          // S-커브(Smoothstep) 기반 이동 거리 계산 (중간 워프 가속 반영)
+          const easedProgress = t * t * (3 - 2 * t);
+          const currentKm = easedProgress * EARTH_MOON_KM;
+
+          // 로켓 진동(Shake) 연출: 발사 초반과 감속 후반에 진동 증가
+          const shakeIntensity = (t < 0.25 || t > 0.82) ? 0.022 : 0.008;
+          const sx = (Math.random() - 0.5) * shakeIntensity;
+          const sy = (Math.random() - 0.5) * shakeIntensity;
+          document.querySelector('#cockpit-interior').setAttribute('position', `${sx} ${sy} 0`);
+
+          // 발사대 하강
+          const launchpad = document.querySelector('#launchpad-group');
+          launchpad.object3D.position.y = -1.2 - (t * 160);
+
+          // 지구 멀어짐 (아래·뒤쪽으로 작아짐)
+          const earthGroup = document.querySelector('#earth-group');
+          const earthScale = Math.max(0.08, 1 - t * 0.92);
+          earthGroup.setAttribute('scale', `${earthScale} ${earthScale} ${earthScale}`);
+          earthGroup.object3D.position.set(0, -26.5 - t * 35, -10 - t * 140);
+
+          // 달 다가옴 (전방에서 거대하게 확대)
+          const moonGroup = document.querySelector('#moon-group');
+          const moonZ = -220 + (easedProgress * 196); // -220 -> -24
+          const moonY = 38 - (easedProgress * 44);    // 38 -> -6
+          const moonScale = 0.7 + easedProgress * 1.1;
+          moonGroup.setAttribute('scale', `${moonScale} ${moonScale} ${moonScale}`);
+          moonGroup.object3D.position.set(0, moonY, moonZ);
+
+          // 워프 스피드 라인 전방 이동
+          const warpLines = document.querySelector('#warpline-container').children;
+          const warpSpeed = (t >= 0.2 && t <= 0.8) ? 95 : 32;
+          for (let i = 0; i < warpLines.length; i++) {
+            const obj = warpLines[i].object3D;
+            obj.position.z += dt * warpSpeed;
+            if (obj.position.z > 4) obj.position.z = -65;
+          }
+
+          // 단계별 교육 안내 및 계기판 수치 갱신
+          let stageTitle = '';
+          let stageSub = '';
+          let speedLabel = '';
+          let gravLabel = '';
+
+          if (t < 0.2) {
+            // 0~2초: 지구 대기권 돌파
+            stageTitle = '1단계: 지구 대기권 돌파 중 (고도 100 km 상공)';
+            stageSub = '아래 창문으로 둥근 지구와 푸른 대기층을 확인하세요!';
+            speedLabel = '11.2 km/s (탈출 속도)';
+            gravLabel = '0.85 G → 감소 중';
+            setEngineSound(0.5, 220);
+          } else if (t < 0.5) {
+            // 2~5초: 워프 가속 모드 진입
+            stageTitle = '2단계: 초고속 워프 가속 모드 (실제 3일 → 10초 압축)';
+            stageSub = '지구 중력권을 벗어나 달을 향해 초고속으로 항해합니다!';
+            speedLabel = '약 52,000 km/s (워프 가속)';
+            gravLabel = '0.00 G (무중력 상태)';
+            setEngineSound(0.35, 340);
+          } else if (t < 0.8) {
+            // 5~8초: 심우주 항해 및 달 접근
+            stageTitle = '3단계: 심우주 통과 및 달 중력권 진입';
+            stageSub = '전방 창문에 달의 운석 구덩이(크레이터)가 다가옵니다!';
+            speedLabel = '약 48,000 km/s (순항)';
+            gravLabel = '0.05 G (달 인력 작용)';
+            setEngineSound(0.3, 280);
+          } else {
+            // 8~10초: 역추진 연착륙 감속
+            stageTitle = '4단계: 달 궤도 진입 및 역추진 착륙 감속';
+            stageSub = '충돌을 막기 위해 엔진을 역분사하여 안전하게 착륙합니다!';
+            speedLabel = '1.6 km/s → 감속 중';
+            gravLabel = '0.16 G (달 표면 중력)';
+            setEngineSound(0.48, 160);
+          }
+
+          updateTelemetryUI('달 탐사 비행 중', currentKm, speedLabel, gravLabel, easedProgress);
+          updateUpperHudUI(stageTitle, stageSub, '#38bdf8');
+
+          // 상단 2D HUD 동기화
+          document.getElementById('hud-title').textContent = stageTitle;
+          document.getElementById('hud-dist').textContent = `${Math.round(currentKm).toLocaleString()} km / 384,400 km`;
+          document.getElementById('hud-speed').textContent = speedLabel;
+          document.getElementById('hud-gravity').textContent = gravLabel;
+
+          if (t >= 1.0) {
+            completeMoonLanding();
+          }
+        }
+
+        // -----------------------------------------------------------
+        // [상태 2] 달 표면 1/6 중력 점프 체험 포물선 운동
+        // -----------------------------------------------------------
+        if (isJumping) {
+          jumpElapsed += dt;
+          const jt = jumpElapsed / JUMP_DURATION;
+          if (jt >= 1.0) {
+            isJumping = false;
+            document.querySelector('#camera-rig').setAttribute('position', '0 0 0');
+            document.querySelector('#cockpit-interior').setAttribute('position', '0 0 0');
+            updateUpperHudUI('달 표면 착지 완료! 다른 천체도 관찰해 보세요', '달 하늘의 지구, 토성, 화성을 레이저로 클릭하면 설명이 나옵니다', '#22c55e');
+          } else {
+            // 사인 곡선으로 2.8m 높이까지 부드럽게 떠올랐다 착지
+            const jumpHeight = Math.sin(jt * Math.PI) * 2.8;
+            document.querySelector('#camera-rig').setAttribute('position', `0 ${jumpHeight} 0`);
+            document.querySelector('#cockpit-interior').setAttribute('position', `0 ${jumpHeight} 0`);
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
