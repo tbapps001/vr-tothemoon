@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>인체 소화기관 VR 탐험 (깔끔한 해부학 에디션 - 저속 멀미 방지 버전)</title>
+  <title>인체 소화기관 VR 탐험 (4개국어 음성 안내 에디션)</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 UMD (ES 모듈 없음, 안정적 실행) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- 다국어 폰트 (한국어, 영어, 일본어, 중국어 간체) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+JP:wght@500;700;900&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -14,8 +18,8 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #16090e;
-      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #12070b;
+      font-family: 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', 'Inter', sans-serif;
       user-select: none;
       touch-action: none;
     }
@@ -25,30 +29,26 @@
       width: 100%;
       height: 100%;
     }
-    .glass-clean {
-      background: rgba(18, 12, 22, 0.74);
+    .glass-panel {
+      background: rgba(16, 10, 18, 0.78);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 220, 230, 0.16);
+      border: 1px solid rgba(255, 220, 230, 0.15);
     }
     .vr-cta {
-      background: linear-gradient(135deg, #2563eb 0%, #06b6d4 100%);
-      box-shadow: 0 6px 22px rgba(6, 182, 212, 0.42);
+      background: linear-gradient(135deg, #2563eb 0%, #0891b2 100%);
+      box-shadow: 0 6px 20px rgba(8, 145, 178, 0.38);
     }
-    .vr-cta:hover {
-      filter: brightness(1.08);
-    }
-    .jump-pill {
-      transition: all 0.16s ease;
-    }
+    .vr-cta:hover { filter: brightness(1.08); }
+    .pill-btn { transition: all 0.16s ease; }
     .jump-pill.active {
-      background: rgba(244, 63, 94, 0.88);
+      background: rgba(225, 29, 72, 0.88);
       border-color: rgba(254, 205, 211, 0.9);
       color: #ffffff;
     }
     .jump-pill.stomach-pill {
-      border-color: rgba(250, 204, 21, 0.6);
-      background: rgba(234, 179, 8, 0.16);
+      border-color: rgba(250, 204, 21, 0.55);
+      background: rgba(234, 179, 8, 0.15);
       color: #fef08a;
     }
     .jump-pill.stomach-pill.active {
@@ -56,34 +56,33 @@
       border-color: #fef08a;
       color: #1c1917;
     }
-    .dpad-btn:active {
-      transform: scale(0.94);
-    }
-    .speed-pill {
-      transition: all 0.16s ease;
-    }
     .speed-pill.active {
       background: rgba(14, 165, 233, 0.9);
       border-color: rgba(186, 230, 253, 0.95);
       color: #ffffff;
-      box-shadow: 0 0 12px rgba(14, 165, 233, 0.45);
     }
+    .lang-pill.active {
+      background: rgba(16, 185, 129, 0.88);
+      border-color: rgba(167, 243, 208, 0.95);
+      color: #ffffff;
+    }
+    .dpad-btn:active { transform: scale(0.94); }
   </style>
 </head>
 <body>
   <!-- WebGL / WebXR 3D 렌더링 컨테이너 -->
   <div id="canvas-container"></div>
 
-  <!-- 깔끔한 미니멀 2D HUD 오버레이 (VR 모드 진입 시 자동 숨김) -->
+  <!-- 2D HUD 오버레이 (VR 모드 진입 시 자동 숨김) -->
   <div id="ui-overlay" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
 
-    <!-- 상단 바 -->
+    <!-- 상단 영역 -->
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-2.5">
 
       <!-- 좌측: 현재 기관 정보 + 9.00m 진행 바 + 근접 조직 + 기관 바로가기 -->
-      <div class="glass-clean rounded-2xl p-3 sm:p-4 text-white max-w-xl shadow-2xl pointer-events-auto">
+      <div class="glass-panel rounded-2xl p-3 sm:p-4 text-white max-w-xl shadow-2xl pointer-events-auto">
         <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-200/90">
+          <span id="hud-app-title" class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-200/90">
             <span class="w-2 h-2 rounded-full bg-rose-400"></span>
             인체 소화기관 VR 탐험 · 성인 남성 해부학 비율 (9.00m)
           </span>
@@ -93,12 +92,8 @@
         </div>
 
         <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <h1 id="hud-organ-name" class="text-base sm:text-xl font-black tracking-tight text-white">
-            구강 (입)
-          </h1>
-          <span id="hud-organ-range" class="text-[11px] sm:text-xs font-semibold text-amber-200/90">
-            0.00 ~ 0.12 m · 아치형 입천장 + 평평한 혀
-          </span>
+          <h1 id="hud-organ-name" class="text-base sm:text-xl font-black tracking-tight text-white">구강 (입)</h1>
+          <span id="hud-organ-range" class="text-[11px] sm:text-xs font-semibold text-amber-200/90">0.00 ~ 0.12 m</span>
         </div>
 
         <p id="hud-organ-fact" class="text-[11px] sm:text-xs text-slate-200/85 mt-0.5 leading-snug">
@@ -106,20 +101,20 @@
         </p>
 
         <!-- 근접 조직 스포트라이트 -->
-        <div class="mt-2 px-3 py-1.5 rounded-xl bg-sky-500/12 border border-sky-300/25 flex items-center gap-2">
+        <div class="mt-2 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-300/25 flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
           <div class="min-w-0 flex-1 flex items-baseline gap-1.5 truncate">
-            <span class="text-[10px] font-bold text-sky-300 shrink-0">근접 조직</span>
+            <span id="hud-nearby-label" class="text-[10px] font-bold text-sky-300 shrink-0">근접 조직</span>
             <span id="hud-nearby-text" class="text-xs font-bold text-white truncate">
               치아(앞니·어금니) — 음식물을 잘게 씹어 부수는 저작 작용
             </span>
           </div>
         </div>
 
-        <!-- 9.00m 실제 비율 진행 바 -->
+        <!-- 9.00m 해부학 진행 바 -->
         <div class="mt-2.5">
           <div class="flex justify-between text-[11px] text-slate-300 mb-1 font-medium">
-            <span>소화관 위치: <b id="hud-pos-m" class="text-cyan-300">0.00 m</b> / 9.00 m</span>
+            <span><span id="hud-pos-label">소화관 위치</span>: <b id="hud-pos-m" class="text-cyan-300">0.00 m</b> / 9.00 m</span>
             <span><b id="hud-pct" class="text-amber-300">0%</b></span>
           </div>
           <div class="relative w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-white/10">
@@ -128,52 +123,71 @@
 
           <!-- 기관별 바로가기 버튼 -->
           <div id="organ-jump-bar" class="flex flex-wrap gap-1.5 mt-2.5">
-            <button data-jump="mouth" class="jump-pill active text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">구강</button>
-            <button data-jump="pharynx" class="jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">인두</button>
-            <button data-jump="esophagus" class="jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">식도</button>
-            <button data-jump="stomach" class="jump-pill stomach-pill text-[11px] font-black px-2.5 py-1 rounded-lg border cursor-pointer">위 (거대 공간)</button>
-            <button data-jump="small_intestine" class="jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">소장</button>
-            <button data-jump="large_intestine" class="jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">대장</button>
-            <button data-jump="rectum" class="jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">직장</button>
+            <button data-jump="mouth" class="pill-btn jump-pill active text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">구강</button>
+            <button data-jump="pharynx" class="pill-btn jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">인두</button>
+            <button data-jump="esophagus" class="pill-btn jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">식도</button>
+            <button data-jump="stomach" class="pill-btn jump-pill stomach-pill text-[11px] font-black px-2.5 py-1 rounded-lg border cursor-pointer">✨ 위 (거대 공간)</button>
+            <button data-jump="small_intestine" class="pill-btn jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">소장</button>
+            <button data-jump="large_intestine" class="pill-btn jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">대장</button>
+            <button data-jump="rectum" class="pill-btn jump-pill text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">직장</button>
           </div>
         </div>
       </div>
 
-      <!-- 우측: 계측 정보 + 기능 토글 + VR 모드 시작 버튼 -->
+      <!-- 우측: 계측 정보 + 4개국어 음성 선택 + 속도/기능 토글 + VR 시작 -->
       <div class="flex flex-wrap lg:flex-col items-stretch sm:items-end gap-2 pointer-events-auto">
-        <div class="glass-clean rounded-2xl px-3.5 py-2 text-white shadow-xl flex items-center gap-3.5">
+
+        <!-- 계측 바 -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 text-white shadow-xl flex items-center gap-3.5">
           <div>
-            <div class="text-[10px] text-slate-400 font-semibold">걸어온 거리</div>
+            <div id="hud-walked-label" class="text-[10px] text-slate-400 font-semibold">걸어온 거리</div>
             <div id="hud-walked" class="text-sm sm:text-base font-black text-emerald-300 tabular-nums">0.00 m</div>
           </div>
           <div class="w-px h-6 bg-white/15"></div>
           <div>
-            <div class="text-[10px] text-slate-400 font-semibold">경과 시간</div>
+            <div id="hud-time-label" class="text-[10px] text-slate-400 font-semibold">경과 시간</div>
             <div id="hud-time" class="text-sm sm:text-base font-black text-amber-300 tabular-nums">00:00</div>
           </div>
           <div class="w-px h-6 bg-white/15"></div>
           <div>
-            <div class="text-[10px] text-slate-400 font-semibold">관찰 조직</div>
+            <div id="hud-obs-label" class="text-[10px] text-slate-400 font-semibold">관찰 조직</div>
             <div id="hud-observed" class="text-sm sm:text-base font-black text-sky-300 tabular-nums">0 / 25</div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-end gap-1.5">
-          <div id="speed-selector" class="glass-clean rounded-xl p-1 flex items-center gap-1">
-            <span id="hud-speed-label" class="text-[11px] font-bold text-cyan-200 px-1.5">속도: 0.5x</span>
-            <button data-speed-idx="0" class="speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">0.2x</button>
-            <button data-speed-idx="1" class="speed-pill active text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">0.5x</button>
-            <button data-speed-idx="2" class="speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">1x</button>
-            <button data-speed-idx="3" class="speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/15 text-slate-200 cursor-pointer">3x</button>
+        <!-- 4개국어 음성 선택 바 + 다시 듣기 -->
+        <div class="flex flex-col items-end gap-1">
+          <div class="flex flex-wrap items-center justify-end gap-1.5">
+            <div id="lang-selector" class="glass-panel rounded-xl p-1 flex items-center gap-1">
+              <button data-lang="ko" class="pill-btn lang-pill active text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">🇰🇷 한국어</button>
+              <button data-lang="en" class="pill-btn lang-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">🇺🇸 EN</button>
+              <button data-lang="ja" class="pill-btn lang-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">🇯🇵 日本語</button>
+              <button data-lang="zh" class="pill-btn lang-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">🇨🇳 中文</button>
+              <button data-lang="off" class="pill-btn lang-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer" title="음소거">🔇</button>
+            </div>
+            <button id="btn-replay-voice" class="glass-panel hover:bg-white/15 text-emerald-200 text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer">
+              🔊 다시 듣기
+            </button>
           </div>
-          <button id="btn-labels" class="glass-clean hover:bg-white/15 text-sky-200 text-xs font-bold px-3 py-2.5 rounded-xl transition cursor-pointer">
+          <div id="voice-status-badge" class="text-[10px] text-emerald-200/90 bg-slate-900/80 border border-emerald-400/20 px-2.5 py-0.5 rounded-lg">
+            🔊 ko-KR 음성 대기 중
+          </div>
+        </div>
+
+        <!-- 속도 프리셋 + 표지판/조명 + VR 시작 -->
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          <div id="speed-selector" class="glass-panel rounded-xl p-1 flex items-center gap-1">
+            <span id="hud-speed-label" class="text-[11px] font-bold text-cyan-200 px-1.5">0.5x</span>
+            <button data-speed-idx="0" class="pill-btn speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">0.2x</button>
+            <button data-speed-idx="1" class="pill-btn speed-pill active text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">0.5x</button>
+            <button data-speed-idx="2" class="pill-btn speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">1x</button>
+            <button data-speed-idx="3" class="pill-btn speed-pill text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 cursor-pointer">3x</button>
+          </div>
+          <button id="btn-labels" class="glass-panel hover:bg-white/15 text-sky-200 text-xs font-bold px-3 py-2.5 rounded-xl transition cursor-pointer">
             🏷️ 표지판 ON
           </button>
-          <button id="btn-headlamp" class="glass-clean hover:bg-white/15 text-amber-200 text-xs font-bold px-3 py-2.5 rounded-xl transition cursor-pointer">
+          <button id="btn-headlamp" class="glass-panel hover:bg-white/15 text-amber-200 text-xs font-bold px-3 py-2.5 rounded-xl transition cursor-pointer">
             🔦 조명 보통
-          </button>
-          <button id="btn-sound" class="glass-clean hover:bg-white/15 text-white text-xs font-bold px-2.5 py-2.5 rounded-xl transition cursor-pointer" title="효과음 켜기/끄기">
-            🔊
           </button>
           <button id="btn-vr-enter" class="vr-cta text-white text-xs sm:text-sm font-black px-4 py-2.5 rounded-xl transition cursor-pointer flex items-center gap-1.5">
             <span>🥽 VR 모드 시작</span>
@@ -185,10 +199,10 @@
     </div>
 
     <!-- 완주 배너 -->
-    <div id="finish-banner" class="hidden self-center glass-clean border-emerald-400/50 rounded-3xl p-5 text-center text-white max-w-md shadow-2xl pointer-events-auto">
+    <div id="finish-banner" class="hidden self-center glass-panel border-emerald-400/50 rounded-3xl p-5 text-center text-white max-w-md shadow-2xl pointer-events-auto">
       <div class="text-3xl mb-1">🎉</div>
-      <h2 class="text-xl font-black text-emerald-300">소화기관 9.00m 탐험 완료!</h2>
-      <p class="text-xs sm:text-sm text-slate-200 mt-1">구강에서 거대한 위, 6.2m 소장, 대장을 거쳐 직장 출구까지 완주했습니다.</p>
+      <h2 id="finish-title" class="text-xl font-black text-emerald-300">소화기관 9.00m 탐험 완료!</h2>
+      <p id="finish-desc" class="text-xs sm:text-sm text-slate-200 mt-1">구강에서 거대한 위, 6.2m 소장, 대장을 거쳐 직장 출구까지 완주했습니다.</p>
       <div class="grid grid-cols-3 gap-2 my-3.5 bg-black/35 rounded-2xl p-3">
         <div>
           <div class="text-[11px] text-slate-400">총 걸어온 거리</div>
@@ -210,1866 +224,2311 @@
 
     <!-- 하단 조작 안내 및 모바일 터치 패드 -->
     <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
-      <div class="glass-clean rounded-xl px-3.5 py-2 text-[11px] text-slate-200/90 hidden md:block">
-        <b>Meta Quest:</b> 조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도(0.2x~3x) · 트리거/A 조명·재시작 · B/Y 표지판
+      <div class="glass-panel rounded-xl px-3.5 py-2 text-[11px] text-slate-200/90 hidden md:block">
+        <b>Meta Quest:</b> 조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도 · 트리거/A 조명·재시작 · B 표지판 · Y 언어
         <span class="mx-2 opacity-40">|</span>
-        <b>PC:</b> W/S 이동 · A/D 회전 · 1~4 속도(0.2x/0.5x/1x/3x) · 드래그 360° 시점
+        <b>PC:</b> WASD 이동 · 1~4 속도 · V 언어 · R 다시듣기 · L 조명 · T 표지판 · 드래그 360° 시점
       </div>
 
       <div class="flex items-center gap-2 pointer-events-auto w-full sm:w-auto justify-center">
-        <button id="btn-turn-left" class="dpad-btn glass-clean hover:bg-white/15 text-white font-bold text-xs px-3.5 py-3 rounded-xl cursor-pointer sm:hidden">↺</button>
-        <button id="btn-walk-back" class="dpad-btn glass-clean hover:bg-white/15 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl cursor-pointer flex-1 sm:flex-none">⬇ 뒤로</button>
-        <button id="btn-walk-forward" class="dpad-btn bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-400 hover:to-pink-400 text-white font-black text-xs sm:text-sm px-5 py-3 rounded-xl shadow-lg cursor-pointer flex-1 sm:flex-none">⬆ 앞으로</button>
-        <button id="btn-turn-right" class="dpad-btn glass-clean hover:bg-white/15 text-white font-bold text-xs px-3.5 py-3 rounded-xl cursor-pointer sm:hidden">↻</button>
-        <button id="btn-restart" class="dpad-btn glass-clean hover:bg-white/15 text-slate-200 font-bold text-xs sm:text-sm px-3.5 py-3 rounded-xl cursor-pointer">↺ 처음부터</button>
+        <button id="btn-turn-left" class="dpad-btn glass-panel hover:bg-white/15 text-white font-bold text-xs px-3.5 py-3 rounded-xl cursor-pointer sm:hidden">↺</button>
+        <button id="btn-walk-back" class="dpad-btn glass-panel hover:bg-white/15 text-white font-bold text-xs sm:text-sm px-4 py-3 rounded-xl cursor-pointer flex-1 sm:flex-none">⬇ 뒤로</button>
+        <button id="btn-walk-forward" class="dpad-btn bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-black text-xs sm:text-sm px-5 py-3 rounded-xl shadow-lg cursor-pointer flex-1 sm:flex-none">⬆ 앞으로</button>
+        <button id="btn-turn-right" class="dpad-btn glass-panel hover:bg-white/15 text-white font-bold text-xs px-3.5 py-3 rounded-xl cursor-pointer sm:hidden">↻</button>
+        <button id="btn-restart" class="dpad-btn glass-panel hover:bg-white/15 text-slate-200 font-bold text-xs sm:text-sm px-3.5 py-3 rounded-xl cursor-pointer">↺ 처음부터</button>
       </div>
     </div>
   </div>
 
-  <!-- 메인 Three.js ES Module + WebXR 스크립트 -->
-  <script type="module">
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+  <!-- 메인 Three.js r128 UMD + WebXR + 4개국어 자동 음성 안내 스크립트 -->
+  <script>
+    (function () {
+      'use strict';
 
-    /* =========================================================================
-       1. 성인 남성 해부학 비율 7개 구간 정의 (총 9.00m)
-          - 깔끔하고 조화로운 의료 3D 컬러 팔레트 적용
-          - 위(stomach)는 충분한 스플라인 비중(u: 0.145 ~ 0.315, ~31유닛)으로
-            거대한 J자형 동굴 공간감을 온전히 체감하도록 설계
-       ========================================================================= */
-    const ZONES = [
-      {
-        id: 'mouth', step: 1, name: '구강 (입)',
-        range: '0.00 ~ 0.12 m · 아치형 입천장 + 평평한 혀',
-        fact: '치아로 음식물을 잘게 부수고 침의 아밀레이스로 녹말을 1차 소화합니다.',
-        uStart: 0.000, uEnd: 0.044, mStart: 0.00, mEnd: 0.12,
-        color: new THREE.Color('#ef8e9c'), accentHex: '#fda4af'
-      },
-      {
-        id: 'pharynx', step: 2, name: '인두',
-        range: '0.12 ~ 0.25 m · 기도와 식도로 갈라지는 깔때기 통로',
-        fact: '음식을 삼킬 때 후두개가 기도를 덮어 음식물이 식도로 안전하게 넘어갑니다.',
-        uStart: 0.044, uEnd: 0.078, mStart: 0.12, mEnd: 0.25,
-        color: new THREE.Color('#e27387'), accentHex: '#f9a8d4'
-      },
-      {
-        id: 'esophagus', step: 3, name: '식도',
-        range: '0.25 ~ 0.50 m · 가장 좁은 근육 관 (반지름 0.6)',
-        fact: '세로 주름과 연동 운동으로 음식물을 아래의 거대한 위로 내려보냅니다.',
-        uStart: 0.078, uEnd: 0.145, mStart: 0.25, mEnd: 0.50,
-        color: new THREE.Color('#d66278'), accentHex: '#fb7185'
-      },
-      {
-        id: 'stomach', step: 4, name: '위 (거대 J자형 동굴)',
-        range: '0.50 ~ 0.80 m · 식도보다 10배 이상 확 트인 주머니',
-        fact: '위저부 돔이 머리 위로 솟고 바닥의 위액(pH 1.5)과 펩신이 단백질을 소화합니다.',
-        uStart: 0.145, uEnd: 0.315, mStart: 0.50, mEnd: 0.80,
-        color: new THREE.Color('#c44b5e'), accentHex: '#fde047'
-      },
-      {
-        id: 'small_intestine', step: 5, name: '소장 (십이지장·공장·회장)',
-        range: '0.80 ~ 7.00 m · 길이 6.20m (전체의 69%)',
-        fact: '돌림주름과 수많은 융털이 탄수화물·단백질·지방 영양소를 집중 흡수합니다.',
-        uStart: 0.315, uEnd: 0.775, mStart: 0.80, mEnd: 7.00,
-        color: new THREE.Color('#e89474'), accentHex: '#fdba74'
-      },
-      {
-        id: 'large_intestine', step: 6, name: '대장 (맹장·결장)',
-        range: '7.00 ~ 8.80 m · 소장보다 2.5배 확 넓어진 결장 팽기',
-        fact: '회맹판을 지나 넓어진 결장 팽기에서 남은 수분을 흡수하고 대변을 만듭니다.',
-        uStart: 0.775, uEnd: 0.942, mStart: 7.00, mEnd: 8.80,
-        color: new THREE.Color('#b97c93'), accentHex: '#93c5fd'
-      },
-      {
-        id: 'rectum', step: 7, name: '직장',
-        range: '8.80 ~ 9.00 m · 직장 가로주름 → 항문 괄약근',
-        fact: '대변을 임시 저장한 뒤 최종 출구인 항문 괄약근으로 배출합니다.',
-        uStart: 0.942, uEnd: 1.000, mStart: 8.80, mEnd: 9.00,
-        color: new THREE.Color('#995672'), accentHex: '#6ee7b7'
-      }
-    ];
+      /* =========================================================================
+         1. 4개국어(한국어, 영어, 일본어, 중국어) + 음소거 설정 및 UI 텍스트
+         ========================================================================= */
+      const LANG_ORDER = ['ko', 'en', 'ja', 'zh', 'off'];
+      const LANG_META = {
+        ko:  { label: '🇰🇷 한국어', bcp47: 'ko-KR', prefixes: ['ko-kr', 'ko'], nameHints: ['korean', 'yuna', 'sora', 'heami', 'sunhi', 'injoon'] },
+        en:  { label: '🇺🇸 EN',     bcp47: 'en-US', prefixes: ['en-us', 'en-gb', 'en'], nameHints: ['english', 'samantha', 'alex', 'aria', 'guy', 'google us english'] },
+        ja:  { label: '🇯🇵 日本語',  bcp47: 'ja-JP', prefixes: ['ja-jp', 'ja'], nameHints: ['japanese', 'kyoko', 'otoya', 'haruka', 'nanami', 'keita'] },
+        zh:  { label: '🇨🇳 中文',   bcp47: 'zh-CN', prefixes: ['zh-cn', 'zh-hans', 'cmn-hans', 'zh'], nameHints: ['chinese', 'mandarin', 'xiaoxiao', 'tingting', 'yaoyao', 'kangkang', 'yunxi', 'putonghua'] },
+        off: { label: '🔇',         bcp47: '',      prefixes: [], nameHints: [] }
+      };
 
-    function getZoneByU(u) {
-      const c = Math.max(0, Math.min(0.9999, u));
-      for (let i = 0; i < ZONES.length; i++) {
-        if (c >= ZONES[i].uStart && c < ZONES[i].uEnd) return ZONES[i];
-      }
-      return ZONES[ZONES.length - 1];
-    }
-
-    function uToAnatomicalMeters(u) {
-      const c = Math.max(0, Math.min(1, u));
-      if (c >= 1) return 9.0;
-      const z = getZoneByU(c);
-      const t = (c - z.uStart) / (z.uEnd - z.uStart);
-      return z.mStart + t * (z.mEnd - z.mStart);
-    }
-
-    function smoothstep(e0, e1, x) {
-      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
-      return t * t * (3 - 2 * t);
-    }
-
-    /* =========================================================================
-       2. 상태 변수 & 오디오 (은은한 효과음)
-       ========================================================================= */
-    let currentU = 0.005;
-    let prevAnatM = 0.0;
-    let totalWalkedMeters = 0.0;
-    let elapsedSeconds = 0.0;
-    let timerRunning = false;
-    let isFinished = false;
-    let lastZoneId = 'mouth';
-
-    // 4단계 멀미 방지 속도 프리셋 (기본값: 0.5x 저속 편안함)
-    const SPEED_PRESETS = [
-      { value: 0.2, short: '0.2x', label: '0.2x 초저속' },
-      { value: 0.5, short: '0.5x', label: '0.5x 저속' },
-      { value: 1.0, short: '1x',   label: '1x 표준' },
-      { value: 3.0, short: '3x',   label: '3x 고속' }
-    ];
-    let speedIndex = 1;
-    let speedMultiplier = SPEED_PRESETS[speedIndex].value;
-    let currentMoveVelocity = 0.0; // 부드러운 출발·정지 가감속 댐핑
-    let currentTurnVelocity = 0.0; // 완만한 회전 댐핑
-
-    let walkBobPhase = 0.0;
-    let userYawOffset = 0.0;
-    let userPitchOffset = 0.0;
-    let currentRigYaw = 0.0;
-
-    let headlampBoost = false;
-    let labelsVisible = true;
-    let isSoundOn = true;
-
-    const triggerPrev = [false, false];
-    const speedBtnPrev = [false, false];
-    const labelBtnPrev = [false, false];
-
-    const observedTissueIds = new Set();
-    let activeNearbyTissue = null;
-
-    const keys = { forward: false, backward: false, left: false, right: false };
-    const touchMove = { forward: false, backward: false, left: false, right: false };
-    let isDragging = false;
-    let lastPtrX = 0;
-    let lastPtrY = 0;
-
-    let audioCtx = null;
-    function initAudio() {
-      if (!audioCtx) {
-        try {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          audioCtx = new AC();
-        } catch (e) { /* ignore */ }
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    }
-
-    function playChime(isFinish = false) {
-      if (!isSoundOn || !audioCtx || audioCtx.state !== 'running') return;
-      const now = audioCtx.currentTime;
-      const notes = isFinish ? [523.25, 659.25, 783.99, 1046.5] : [493.88, 659.25];
-      notes.forEach((freq, idx) => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-        g.gain.setValueAtTime(0.001, now + idx * 0.08);
-        g.gain.linearRampToValueAtTime(0.08, now + idx * 0.08 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.26);
-        osc.connect(g);
-        g.connect(audioCtx.destination);
-        osc.start(now + idx * 0.08);
-        osc.stop(now + idx * 0.08 + 0.28);
-      });
-    }
-
-    /* =========================================================================
-       3. Three.js 씬, 렌더러, 부드러운 해부학 조명 & VR 리그
-       ========================================================================= */
-    const container = document.getElementById('canvas-container');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#180a10');
-    scene.fog = new THREE.FogExp2('#1c0b12', 0.021);
-
-    const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.05, 160);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.xr.enabled = true;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-    container.appendChild(renderer.domElement);
-
-    const cameraRig = new THREE.Group();
-    cameraRig.add(camera);
-    scene.add(cameraRig);
-
-    // 부드럽고 균형 잡힌 의료 3D 조명 (과한 반사 없이 형태와 입체감 강조)
-    const hemiLight = new THREE.HemisphereLight('#ffe4ea', '#4a1b2a', 0.95);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight('#fff5f7', 0.45);
-    dirLight.position.set(12, 24, 15);
-    scene.add(dirLight);
-
-    // 내시경 헤드램프 (부드러운 전방 조명)
-    const headlampPoint = new THREE.PointLight('#fff8f2', 1.8, 30, 1.15);
-    headlampPoint.position.set(0, 0.12, 0.1);
-    camera.add(headlampPoint);
-
-    const headlampSpot = new THREE.SpotLight('#ffffff', 2.4, 52, Math.PI / 2.6, 0.68, 1.0);
-    headlampSpot.position.set(0, 0.1, 0);
-    headlampSpot.target.position.set(0, 0, -10);
-    camera.add(headlampSpot);
-    camera.add(headlampSpot.target);
-
-    // 심플한 VR 컨트롤러 비주얼
-    function createControllerVisual(colorHex) {
-      const g = new THREE.Group();
-      const grip = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.016, 0.02, 0.11, 10),
-        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.4 })
-      );
-      grip.rotation.x = Math.PI / 2.6;
-      grip.position.set(0, -0.02, 0.03);
-      g.add(grip);
-
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.032, 0.0045, 8, 18),
-        new THREE.MeshBasicMaterial({ color: colorHex })
-      );
-      ring.position.set(0, 0.01, -0.02);
-      g.add(ring);
-      return g;
-    }
-
-    const ctrl0 = renderer.xr.getController(0);
-    ctrl0.add(createControllerVisual('#38bdf8'));
-    cameraRig.add(ctrl0);
-
-    const ctrl1 = renderer.xr.getController(1);
-    ctrl1.add(createControllerVisual('#f472b6'));
-    cameraRig.add(ctrl1);
-
-    /* =========================================================================
-       4. 연속 3D 스플라인 경로 (CatmullRomCurve3)
-       ========================================================================= */
-    const pathPoints = [
-      // 1) 구강 (0.000 ~ 0.044)
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, -6.2),
-      new THREE.Vector3(0, -0.2, -12.0),
-
-      // 2) 인두 (0.044 ~ 0.078)
-      new THREE.Vector3(0, -2.2, -17.0),
-      new THREE.Vector3(0, -6.0, -20.5),
-
-      // 3) 식도 (0.078 ~ 0.145) - 좁고 곧은 하강 관
-      new THREE.Vector3(0, -12.2, -24.0),
-      new THREE.Vector3(0.2, -18.5, -27.5),
-      new THREE.Vector3(0.4, -24.5, -31.0),
-
-      // 4) 위 (0.145 ~ 0.315) - 약 31유닛 길이의 거대한 J자형 동굴
-      new THREE.Vector3(-1.4, -27.0, -38.0),
-      new THREE.Vector3(-4.0, -29.2, -46.8),
-      new THREE.Vector3(-2.4, -29.8, -55.5),
-      new THREE.Vector3(2.8, -28.6, -63.5),
-      new THREE.Vector3(6.2, -27.5, -69.5),
-
-      // 5) 소장 (0.315 ~ 0.775) - 완만하게 굽이치는 6.20m 통로
-      new THREE.Vector3(10.0, -28.0, -76.5),
-      new THREE.Vector3(11.5, -28.6, -85.0),
-      new THREE.Vector3(2.8, -29.2, -92.5),
-      new THREE.Vector3(-8.2, -29.8, -99.5),
-      new THREE.Vector3(-10.5, -30.4, -108.5),
-      new THREE.Vector3(-1.0, -31.0, -116.0),
-      new THREE.Vector3(9.2, -31.6, -123.5),
-      new THREE.Vector3(10.5, -32.2, -132.5),
-      new THREE.Vector3(0.5, -32.8, -140.0),
-      new THREE.Vector3(-9.6, -33.4, -147.5),
-      new THREE.Vector3(-9.2, -34.0, -156.5),
-      new THREE.Vector3(1.4, -34.6, -164.0),
-      new THREE.Vector3(9.5, -35.2, -172.5),
-      new THREE.Vector3(4.2, -35.8, -181.5),
-      new THREE.Vector3(-6.2, -36.4, -190.0),
-
-      // 6) 대장 (0.775 ~ 0.942) - 맹장 -> 상행 -> 횡행 -> 하행 -> S자 결장
-      new THREE.Vector3(-13.0, -35.0, -200.5),
-      new THREE.Vector3(-14.5, -28.6, -212.5),
-      new THREE.Vector3(-8.2, -24.2, -224.0),
-      new THREE.Vector3(4.8, -24.2, -233.5),
-      new THREE.Vector3(13.0, -29.2, -243.5),
-      new THREE.Vector3(9.6, -35.5, -254.0),
-
-      // 7) 직장 (0.942 ~ 1.000) - 직선 출구 구간
-      new THREE.Vector3(2.4, -38.0, -263.5),
-      new THREE.Vector3(0.0, -38.8, -273.0),
-      new THREE.Vector3(0.0, -39.0, -281.5)
-    ];
-
-    const curve = new THREE.CatmullRomCurve3(pathPoints, false, 'catmullrom', 0.45);
-    const worldUpVec = new THREE.Vector3(0, 1, 0);
-
-    function getPathFrame(u) {
-      const c = Math.max(0, Math.min(1, u));
-      const pos = curve.getPointAt(c);
-      const tangent = curve.getTangentAt(c).normalize();
-      const right = new THREE.Vector3().crossVectors(tangent, worldUpVec).normalize();
-      if (right.lengthSq() < 0.0001) right.set(1, 0, 0);
-      const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
-      return { pos, tangent, right, up };
-    }
-
-    /* =========================================================================
-       5. 기관별 해부학 단면 함수 getCrossSectionOffset(u, angle)
-          - 식도(r~0.6) -> 위(폭·높이 15~16유닛의 거대 J자형 동굴) -> 소장(r~0.92) -> 대장(r~2.35)
-       ========================================================================= */
-    function getCrossSectionOffset(u, angle) {
-      const cos = Math.cos(angle);
-      const sin = Math.sin(angle);
-
-      // [1] 구강 (0.000 ~ 0.044): 아치형 입천장 + 평평한 혀 바닥
-      if (u < 0.044) {
-        const t = u / 0.044;
-        const narrow = smoothstep(0.68, 1.0, t);
-        const rx = THREE.MathUtils.lerp(1.75, 1.02, narrow);
-        const ry = THREE.MathUtils.lerp(1.38, 0.94, narrow);
-        let x = cos * rx;
-        let y = sin * ry;
-        if (sin > 0) y *= 1.14;
-        else y = Math.max(y * 0.78, -0.86 + narrow * 0.14);
-        return { x, y };
-      }
-
-      // [2] 인두 (0.044 ~ 0.078): 식도로 이어지는 깔끔한 깔때기
-      if (u < 0.078) {
-        const t = (u - 0.044) / (0.078 - 0.044);
-        const r = THREE.MathUtils.lerp(1.0, 0.60, smoothstep(0, 1, t));
-        return { x: cos * r * 1.04, y: sin * r * 0.96 };
-      }
-
-      // [3] 식도 (0.078 ~ 0.145): 좁은 관(r~0.60) + 별 모양 6줄 세로 주름 + 분문 조임
-      if (u < 0.145) {
-        const starFolds = Math.cos(angle * 6) * 0.085;
-        const lesPinch = Math.exp(-Math.pow((u - 0.143) / 0.0045, 2)) * 0.20;
-        const r = 0.60 + starFolds - lesPinch;
-        return { x: cos * r, y: sin * r };
-      }
-
-      // [4] 위 (0.145 ~ 0.315): ★★★ 거대한 비대칭 J자형 동굴 (폭·높이 ~15-16유닛) ★★★
-      if (u < 0.315) {
-        const t = (u - 0.145) / (0.315 - 0.145);
-        const openEnv = smoothstep(0.0, 0.13, t);
-        const closeEnv = 1.0 - smoothstep(0.76, 0.99, t);
-        const env = openEnv * closeEnv;
-
-        const rx = 0.60 + env * 7.1;
-        const ry = 0.60 + env * 6.3;
-
-        const fundusArc = Math.sin(smoothstep(0.02, 0.56, t) * Math.PI);
-        const bodyArc = Math.sin(smoothstep(0.05, 0.88, t) * Math.PI);
-
-        // 비대칭 J자형 확장 (좌측 대만 + 상단 위저부 돔)
-        const ox = -env * 1.55;
-        const oy = env * 1.45 + fundusArc * 1.35;
-
-        let x = ox + cos * rx;
-        let y = oy + sin * ry;
-
-        if (sin > 0) y += Math.pow(sin, 1.35) * fundusArc * 2.5;
-        if (cos < 0) x -= Math.pow(-cos, 1.3) * bodyArc * 1.6;
-        if (sin < 0) y -= Math.pow(-sin, 1.2) * env * 0.85;
-
-        // 매끈하게 조각된 세로 위 점막 주름(Rugae)
-        const rugae =
-          Math.sin(angle * 8 + Math.sin(t * 8) * 1.6 + t * 14) * 0.44 +
-          Math.cos(angle * 14 - t * 10) * 0.14;
-        const rugaeMask = env * (1.0 - 0.35 * Math.max(0, -sin));
-        x += cos * rugae * rugaeMask;
-        y += sin * rugae * rugaeMask;
-
-        // 출구 유문 괄약근 조임
-        const pylorusPinch = Math.exp(-Math.pow((u - 0.312) / 0.005, 2));
-        if (pylorusPinch > 0.01) {
-          const shrink = 1.0 - pylorusPinch * 0.40;
-          x *= shrink;
-          y *= shrink;
+      const UI_TEXT = {
+        ko: {
+          appTitle: '인체 소화기관 VR 탐험 · 성인 남성 해부학 비율 (9.00m)',
+          nearby: '근접 조직',
+          nearbyEmpty: '주변을 둘러보며 입체 구조와 조직 표지판을 관찰해 보세요',
+          pos: '소화관 위치',
+          walked: '걸어온 거리',
+          time: '경과 시간',
+          observed: '관찰 조직',
+          replay: '🔊 다시 듣기',
+          labelsOn: '🏷️ 표지판 ON',
+          labelsOff: '🏷️ 표지판 OFF',
+          lampNorm: '🔦 조명 보통',
+          lampHigh: '🔦 조명 강함',
+          vrEnter: '🥽 VR 모드 시작',
+          finishTitle: '소화기관 9.00m 탐험 완료!',
+          finishDesc: '구강에서 거대한 위, 6.2m 소장, 대장을 거쳐 직장 출구까지 완주했습니다.',
+          finishBtn: '↺ 구강에서 다시 탐험하기',
+          vrHint: '조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도 · 트리거/A 조명 · B 표지판 · Y 언어',
+          vrFinishHint: '🎉 완주! 트리거/A: 처음부터 다시 탐험 · B: 표지판 · Y: 언어 전환'
+        },
+        en: {
+          appTitle: 'Human Digestive Tract VR · Adult Male Proportions (9.00m)',
+          nearby: 'Nearby Tissue',
+          nearbyEmpty: 'Look around to observe the 3D anatomy and tissue signs',
+          pos: 'Tract Position',
+          walked: 'Distance',
+          time: 'Elapsed',
+          observed: 'Observed',
+          replay: '🔊 Replay',
+          labelsOn: '🏷️ Signs ON',
+          labelsOff: '🏷️ Signs OFF',
+          lampNorm: '🔦 Lamp Normal',
+          lampHigh: '🔦 Lamp Bright',
+          vrEnter: '🥽 Enter VR',
+          finishTitle: '9.00m Digestive Journey Complete!',
+          finishDesc: 'You traveled from the mouth through the giant stomach, 6.2m small intestine, and colon to the rectum.',
+          finishBtn: '↺ Restart from Oral Cavity',
+          vrHint: 'Stick ↑↓ Move · ←→ Turn · Grip/X Speed · Trigger/A Lamp · B Signs · Y Lang',
+          vrFinishHint: '🎉 Complete! Trigger/A: Restart · B: Signs · Y: Language'
+        },
+        ja: {
+          appTitle: '人体消化器官VR探検 · 成人男性解剖比率 (9.00m)',
+          nearby: '近接組織',
+          nearbyEmpty: '周囲を見渡して立体構造と組織案内板を観察しましょう',
+          pos: '消化管位置',
+          walked: '移動距離',
+          time: '経過時間',
+          observed: '観察組織',
+          replay: '🔊 もう一度聞く',
+          labelsOn: '🏷️ 案内板 ON',
+          labelsOff: '🏷️ 案内板 OFF',
+          lampNorm: '🔦 ライト標準',
+          lampHigh: '🔦 ライト強',
+          vrEnter: '🥽 VRモード開始',
+          finishTitle: '消化器官9.00m探検完了！',
+          finishDesc: '口腔から巨大な胃、6.2mの小腸、大腸を経て直腸出口まで完走しました。',
+          finishBtn: '↺ 口腔からもう一度探検する',
+          vrHint: 'スティック ↑↓ 移動 · ←→ 回転 · グリップ/X 速度 · トリガー/A 照明 · B 案内板 · Y 言語',
+          vrFinishHint: '🎉 完走！トリガー/A：最初から再開 · B：案内板 · Y：言語切替'
+        },
+        zh: {
+          appTitle: '人体消化系统VR探索 · 成年男性解剖比例 (9.00m)',
+          nearby: '邻近组织',
+          nearbyEmpty: '环顾四周，观察三维解剖结构与组织标牌',
+          pos: '消化道位置',
+          walked: '行走距离',
+          time: '用时',
+          observed: '已观察组织',
+          replay: '🔊 重播语音',
+          labelsOn: '🏷️ 标牌 开',
+          labelsOff: '🏷️ 标牌 关',
+          lampNorm: '🔦 照明 标准',
+          lampHigh: '🔦 照明 强光',
+          vrEnter: '🥽 进入VR模式',
+          finishTitle: '9.00m 消化系统探索完成！',
+          finishDesc: '您已从口腔出发，穿越巨大的胃、6.2米小肠和大肠，抵达直肠出口。',
+          finishBtn: '↺ 从口腔重新开始探索',
+          vrHint: '摇杆 ↑↓ 移动 · ←→ 转向 · 握柄/X 速度 · 扳机/A 照明 · B 标牌 · Y 语言',
+          vrFinishHint: '🎉 完成！扳机/A：重新开始 · B：标牌 · Y：切换语言'
         }
-        return { x, y };
+      };
+
+      let currentLang = 'ko';
+
+      function getDisplayLang() {
+        return currentLang === 'off' ? 'ko' : currentLang;
       }
 
-      // [5] 소장 (0.315 ~ 0.775): 6.20m 통로 + 깔끔한 돌림주름
-      if (u < 0.775) {
-        const t = (u - 0.315) / (0.775 - 0.315);
-        const baseR = THREE.MathUtils.lerp(0.94, 0.72, t);
-        const edgeFade = smoothstep(0.0, 0.02, t) * (1.0 - smoothstep(0.97, 1.0, t));
-        const circularFold = -Math.pow(Math.max(0, Math.sin(t * Math.PI * 165)), 3) * 0.12 * edgeFade;
-        const icvPinch = Math.exp(-Math.pow((u - 0.773) / 0.004, 2)) * 0.22;
-        const r = baseR + circularFold - icvPinch;
-        return { x: cos * r, y: sin * r };
-      }
-
-      // [6] 대장 (0.775 ~ 0.942): 2.5배 급확장 + 결장 팽기(Haustra) + 3줄 결장띠
-      if (u < 0.942) {
-        const t = (u - 0.775) / (0.942 - 0.775);
-        const widen = smoothstep(0.0, 0.035, t);
-        const baseR = THREE.MathUtils.lerp(0.72, THREE.MathUtils.lerp(2.35, 1.78, t), widen);
-        const haustra = -Math.pow(Math.max(0, Math.sin(t * Math.PI * 22)), 6) * 0.50 * widen;
-        const taenia = -Math.pow(Math.abs(Math.sin(angle * 1.5)), 5) * 0.28 * widen;
-        const cecum = (1.0 - smoothstep(0.0, 0.14, t)) * widen * Math.max(0, -sin) * 0.48;
-        const r = baseR + haustra + taenia + cecum;
-        return { x: cos * r, y: sin * r };
-      }
-
-      // [7] 직장 (0.942 ~ 1.000): 직장 팽대부 + 3개 가로주름 -> 항문 괄약근 수축
-      const t = (u - 0.942) / (1.000 - 0.942);
-      const ampulla = 1.56 + Math.sin(t * Math.PI * 0.85) * 0.24;
-      let r = THREE.MathUtils.lerp(ampulla, 0.55, smoothstep(0.68, 1.0, t));
-      const f1 = Math.exp(-Math.pow((t - 0.22) / 0.036, 2)) * Math.max(0, cos) * 0.36;
-      const f2 = Math.exp(-Math.pow((t - 0.45) / 0.036, 2)) * Math.max(0, -cos) * 0.40;
-      const f3 = Math.exp(-Math.pow((t - 0.66) / 0.036, 2)) * Math.max(0, cos) * 0.34;
-      r -= (f1 + f2 + f3);
-      return { x: cos * r, y: sin * r };
-    }
-
-    function getZoneColorAtU(u) {
-      for (let i = 0; i < ZONES.length; i++) {
-        const z = ZONES[i];
-        if (u >= z.uStart && u <= z.uEnd) {
-          const lt = (u - z.uStart) / (z.uEnd - z.uStart);
-          const next = ZONES[Math.min(i + 1, ZONES.length - 1)];
-          return z.color.clone().lerp(next.color, smoothstep(0.84, 1.0, lt));
-        }
-      }
-      return ZONES[ZONES.length - 1].color.clone();
-    }
-
-    /* =========================================================================
-       6. 깔끔한 무텍스처·매트-새틴 버텍스 컬러 3D 소화관 메시 생성
-          (벽면 이미지/범프맵 제거 -> 고프레임·깔끔한 의료 3D 미학)
-       ========================================================================= */
-    function buildCleanAnatomicalTract() {
-      const tubularSegs = 560;
-      const radialSegs = 32;
-      const positions = [];
-      const colors = [];
-      const indices = [];
-      const v = new THREE.Vector3();
-
-      for (let i = 0; i <= tubularSegs; i++) {
-        const u = i / tubularSegs;
-        const f = getPathFrame(u);
-        const baseColor = getZoneColorAtU(u);
-
-        for (let j = 0; j <= radialSegs; j++) {
-          const angle = (j / radialSegs) * Math.PI * 2;
-          const cs = getCrossSectionOffset(u, angle);
-
-          v.copy(f.pos).addScaledVector(f.right, cs.x).addScaledVector(f.up, cs.y);
-          positions.push(v.x, v.y, v.z);
-
-          // 은은하고 정돈된 입체 음영 (위 주름 및 기관별 굴곡 가독성 강화)
-          let shade = 0.90 + 0.10 * Math.sin(angle * 2 + u * 80);
-          if (u >= 0.145 && u <= 0.315) {
-            const t = (u - 0.145) / (0.315 - 0.145);
-            const rugaeShade = Math.sin(angle * 8 + Math.sin(t * 8) * 1.6 + t * 14);
-            shade = 0.78 + 0.24 * (rugaeShade * 0.5 + 0.5);
-          } else if (u >= 0.775 && u <= 0.942) {
-            const t = (u - 0.775) / (0.942 - 0.775);
-            const hShade = Math.sin(t * Math.PI * 22);
-            shade = 0.84 + 0.16 * (hShade * 0.5 + 0.5);
+      /* =========================================================================
+         2. 7개 소화기관 정의 (차분한 실제 내시경 색감 + 4개국어)
+         ========================================================================= */
+      const ZONES = [
+        {
+          id: 'mouth', step: 1, uStart: 0.000, uEnd: 0.044, mStart: 0.00, mEnd: 0.12,
+          color: new THREE.Color('#9c5664'), accentHex: '#f4a2b1',
+          i18n: {
+            ko: { short: '구강', name: '구강 (입)', range: '0.00 ~ 0.12 m · 아치형 입천장 + 평평한 혀', fact: '치아로 음식물을 잘게 부수고 침의 아밀레이스로 녹말을 1차 소화합니다.' },
+            en: { short: 'Mouth', name: 'Oral Cavity (Mouth)', range: '0.00 ~ 0.12 m · Arched Palate & Flat Tongue', fact: 'Teeth chew food into small pieces while salivary amylase begins digesting starch.' },
+            ja: { short: '口腔', name: '口腔（口）', range: '0.00 ~ 0.12 m · アーチ状の口蓋と平らな舌', fact: '歯で食べ物を細かく噛み砕き、唾液のアミラーゼでデンプンを消化します。' },
+            zh: { short: '口腔', name: '口腔', range: '0.00 ~ 0.12 m · 拱形上腭与平坦舌面', fact: '牙齿将食物嚼碎，唾液中的淀粉酶开始初步消化淀粉。' }
           }
+        },
+        {
+          id: 'pharynx', step: 2, uStart: 0.044, uEnd: 0.078, mStart: 0.12, mEnd: 0.25,
+          color: new THREE.Color('#8e4756'), accentHex: '#f0abfc',
+          i18n: {
+            ko: { short: '인두', name: '인두', range: '0.12 ~ 0.25 m · 기도와 식도로 갈라지는 통로', fact: '음식을 삼킬 때 후두개가 기도를 덮어 음식물이 식도로 안전하게 넘어갑니다.' },
+            en: { short: 'Pharynx', name: 'Pharynx', range: '0.12 ~ 0.25 m · Junction of Airway & Esophagus', fact: 'During swallowing, the epiglottis covers the airway so food safely enters the esophagus.' },
+            ja: { short: '咽頭', name: '咽頭', range: '0.12 ~ 0.25 m · 気道と食道の分岐通路', fact: '飲み込む際、喉頭蓋が気道をふさいで食べ物を安全に食道へ送ります。' },
+            zh: { short: '咽', name: '咽部', range: '0.12 ~ 0.25 m · 气管与食道的交汇通道', fact: '吞咽时会厌盖住气管，确保食物安全进入食道。' }
+          }
+        },
+        {
+          id: 'esophagus', step: 3, uStart: 0.078, uEnd: 0.145, mStart: 0.25, mEnd: 0.50,
+          color: new THREE.Color('#7f3c4c'), accentHex: '#fb7185',
+          i18n: {
+            ko: { short: '식도', name: '식도', range: '0.25 ~ 0.50 m · 가장 좁은 근육 관 (반지름 0.6)', fact: '세로 주름과 연동 운동으로 음식물을 아래의 거대한 위로 내려보냅니다.' },
+            en: { short: 'Esophagus', name: 'Esophagus', range: '0.25 ~ 0.50 m · Narrow Muscular Tube', fact: 'Longitudinal folds and peristalsis push food downward into the giant stomach.' },
+            ja: { short: '食道', name: '食道', range: '0.25 ~ 0.50 m · 最も細い筋肉の管', fact: '縦のひだとぜん動運動で食べ物を下の巨大な胃へと運びます。' },
+            zh: { short: '食道', name: '食道', range: '0.25 ~ 0.50 m · 狭窄的肌肉管道', fact: '通过纵行皱襞与蠕动，将食物向下输送至巨大的胃中。' }
+          }
+        },
+        {
+          id: 'stomach', step: 4, uStart: 0.145, uEnd: 0.315, mStart: 0.50, mEnd: 0.80,
+          color: new THREE.Color('#6e2c3b'), accentHex: '#fde047',
+          i18n: {
+            ko: { short: '✨ 위 (거대 공간)', name: '위 (거대 J자형 동굴)', range: '0.50 ~ 0.80 m · 식도보다 10배 이상 확 트인 주머니', fact: '위저부 돔이 머리 위로 솟고 바닥의 위액(pH 1.5)과 펩신이 단백질을 소화합니다.' },
+            en: { short: '✨ Stomach', name: 'Stomach (Giant J-Cavern)', range: '0.50 ~ 0.80 m · Massive J-Shaped Chamber', fact: 'The high fundus dome rises overhead while acidic gastric juice and pepsin digest proteins.' },
+            ja: { short: '✨ 胃 (巨大空間)', name: '胃（巨大J字型空間）', range: '0.50 ~ 0.80 m · 食道より10倍以上広がる袋', fact: '胃底部のドームが頭上に広がり、胃液（pH1.5）とペプシンがタンパク質を消化します。' },
+            zh: { short: '✨ 胃 (巨大空间)', name: '胃（巨大J形空腔）', range: '0.50 ~ 0.80 m · 比食道宽十倍以上的囊腔', fact: '胃底穹窿高耸于上方，底部的强酸胃液与胃蛋白酶分解蛋白质。' }
+          }
+        },
+        {
+          id: 'small_intestine', step: 5, uStart: 0.315, uEnd: 0.775, mStart: 0.80, mEnd: 7.00,
+          color: new THREE.Color('#965c4b'), accentHex: '#fdba74',
+          i18n: {
+            ko: { short: '소장', name: '소장 (십이지장·공장·회장)', range: '0.80 ~ 7.00 m · 길이 6.20m (전체의 69%)', fact: '돌림주름과 수많은 융털이 탄수화물·단백질·지방 영양소를 집중 흡수합니다.' },
+            en: { short: 'Small Intestine', name: 'Small Intestine', range: '0.80 ~ 7.00 m · 6.20m Long (69% of Tract)', fact: 'Circular folds and millions of villi absorb carbohydrates, proteins, and fats.' },
+            ja: { short: '小腸', name: '小腸（十二指腸・空腸・回腸）', range: '0.80 ~ 7.00 m · 長さ6.20m（全体の69%）', fact: '輪状ひだと無数の絨毛が栄養素を集中的に吸収します。' },
+            zh: { short: '小肠', name: '小肠（十二指肠·空肠·回肠）', range: '0.80 ~ 7.00 m · 长6.20米（占全长69%）', fact: '环状皱襞和大量绒毛高效吸收碳水化合物、蛋白质和脂肪。' }
+          }
+        },
+        {
+          id: 'large_intestine', step: 6, uStart: 0.775, uEnd: 0.942, mStart: 7.00, mEnd: 8.80,
+          color: new THREE.Color('#784f60'), accentHex: '#93c5fd',
+          i18n: {
+            ko: { short: '대장', name: '대장 (맹장·결장)', range: '7.00 ~ 8.80 m · 소장보다 2.5배 확 넓어진 결장 팽기', fact: '회맹판을 지나 넓어진 결장 팽기에서 남은 수분을 흡수하고 대변을 만듭니다.' },
+            en: { short: 'Large Intestine', name: 'Large Intestine (Colon)', range: '7.00 ~ 8.80 m · 2.5x Wider Haustra Pouches', fact: 'After the ileocecal valve, wide colon pouches absorb remaining water to form stool.' },
+            ja: { short: '大腸', name: '大腸（盲腸・結腸）', range: '7.00 ~ 8.80 m · 小腸の2.5倍に広がる結腸膨起', fact: '回盲弁を通過した広い結腸で残りの水分を吸収し、便を作ります。' },
+            zh: { short: '大肠', name: '大肠（盲肠·结肠）', range: '7.00 ~ 8.80 m · 较小肠宽2.5倍的结肠袋', fact: '经过回盲瓣后，宽阔的结肠袋吸收剩余水分并形成粪便。' }
+          }
+        },
+        {
+          id: 'rectum', step: 7, uStart: 0.942, uEnd: 1.000, mStart: 8.80, mEnd: 9.00,
+          color: new THREE.Color('#663d4f'), accentHex: '#6ee7b7',
+          i18n: {
+            ko: { short: '직장', name: '직장', range: '8.80 ~ 9.00 m · 직장 가로주름 → 항문 괄약근', fact: '대변을 임시 저장한 뒤 최종 출구인 항문 괄약근으로 배출합니다.' },
+            en: { short: 'Rectum', name: 'Rectum', range: '8.80 ~ 9.00 m · Rectal Folds → Anal Sphincter', fact: 'Temporarily stores stool before release through the anal sphincter.' },
+            ja: { short: '直腸', name: '直腸', range: '8.80 ~ 9.00 m · 直腸横ひだ → 肛門括約筋', fact: '便を一時的に蓄え、最終出口の肛門括約筋から排出します。' },
+            zh: { short: '直肠', name: '直肠', range: '8.80 ~ 9.00 m · 直肠横襞 → 肛门括约肌', fact: '暂时储存粪便，最后经由肛门括约肌排出体外。' }
+          }
+        }
+      ];
 
-          colors.push(
-            Math.min(1, baseColor.r * shade),
-            Math.min(1, baseColor.g * shade),
-            Math.min(1, baseColor.b * shade)
-          );
+      /* =========================================================================
+         3. 25개 해부학 조직 4개국어(ko, en, ja, zh) 사전 (명칭 + 설명 + 음성)
+         ========================================================================= */
+      const TISSUE_I18N = {
+        teeth: {
+          ko: { tag: '구강', title: '치아(앞니·어금니)', role: '음식물을 잘게 씹어 부수는 저작 작용' },
+          en: { tag: 'Oral Cavity', title: 'Teeth (Incisors & Molars)', role: 'Chew and grind food into small pieces for digestion.' },
+          ja: { tag: '口腔', title: '歯（切歯・臼歯）', role: '食べ物を細かく噛み砕く咀嚼作用を行います。' },
+          zh: { tag: '口腔', title: '牙齿（门齿·臼齿）', role: '通过咀嚼将食物磨碎成小块，便于消化。' }
+        },
+        tongue: {
+          ko: { tag: '구강', title: '혀와 미뢰', role: '맛을 느끼고 음식물을 침과 골고루 섞음' },
+          en: { tag: 'Oral Cavity', title: 'Tongue & Taste Buds', role: 'Sense flavors and mix food thoroughly with saliva.' },
+          ja: { tag: '口腔', title: '舌と味蕾', role: '味を感じ取り、食べ物と唾液をまんべんなく混ぜます。' },
+          zh: { tag: '口腔', title: '舌与味蕾', role: '感受味道并将食物与唾液充分混合。' }
+        },
+        salivary_duct: {
+          ko: { tag: '구강', title: '침샘관', role: '녹말을 엿당으로 분해하는 아밀레이스 분비' },
+          en: { tag: 'Oral Cavity', title: 'Salivary Duct', role: 'Secretes amylase enzyme to break starch into maltose.' },
+          ja: { tag: '口腔', title: '唾液腺管', role: 'デンプンを麦芽糖に分解するアミラーゼを分泌します。' },
+          zh: { tag: '口腔', title: '唾液腺管', role: '分泌淀粉酶，将淀粉初步分解为麦芽糖。' }
+        },
+        uvula: {
+          ko: { tag: '구강', title: '목젖', role: '삼킬 때 코 쪽 통로를 막아 역류를 방지' },
+          en: { tag: 'Oral Cavity', title: 'Uvula', role: 'Closes the nasal passage during swallowing to prevent reflux.' },
+          ja: { tag: '口腔', title: '口蓋垂（のどちんこ）', role: '飲み込むときに鼻側への通路をふさぎ逆流を防ぎます。' },
+          zh: { tag: '口腔', title: '悬雍垂（小舌）', role: '吞咽时封闭鼻腔通道，防止食物反流。' }
+        },
+        epiglottis: {
+          ko: { tag: '인두', title: '후두개', role: '음식을 삼킬 때 기도를 덮어 사레를 방지' },
+          en: { tag: 'Pharynx', title: 'Epiglottis', role: 'Covers the windpipe when swallowing so food enters the esophagus.' },
+          ja: { tag: '咽頭', title: '喉頭蓋', role: '飲み込む瞬間に気道にふたをして誤嚥を防ぎます。' },
+          zh: { tag: '咽部', title: '会厌', role: '吞咽时盖住气管入口，防止食物误入气管。' }
+        },
+        eso_peristalsis: {
+          ko: { tag: '식도', title: '식도 점막 주름·연동 운동', role: '좁은 근육 관의 연동 운동으로 음식을 위로 운반' },
+          en: { tag: 'Esophagus', title: 'Esophageal Folds & Peristalsis', role: 'Wave-like muscle contractions push food down to the stomach.' },
+          ja: { tag: '食道', title: '食道粘膜ひだ・ぜん動運動', role: '細い筋肉の管が波打つぜん動運動で食べ物を胃へ運びます。' },
+          zh: { tag: '食道', title: '食道黏膜皱襞与蠕动', role: '狭窄肌管通过波浪式蠕动将食物推送至胃中。' }
+        },
+        les: {
+          ko: { tag: '식도 → 위 입구', title: '하부 식도 괄약근(분문)', role: '위산 역류 차단 · 통과하면 거대한 위가 열림' },
+          en: { tag: 'Esophagus → Stomach', title: 'Lower Esophageal Sphincter', role: 'Blocks acid reflux; passing it opens the giant stomach cavern.' },
+          ja: { tag: '食道 → 胃入口', title: '下部食道括約筋（噴門）', role: '胃酸の逆流を防ぎ、通過すると巨大な胃の空間が広がります。' },
+          zh: { tag: '食道 → 胃入口', title: '食道下括约肌（贲门）', role: '防止胃酸反流，穿过后便进入巨大的胃腔。' }
+        },
+        fundus: {
+          ko: { tag: '위 · 상단', title: '위저부 돔', role: '식도 입구 위로 높게 솟은 거대한 공기·저장 공간' },
+          en: { tag: 'Stomach · Upper', title: 'Gastric Fundus Dome', role: 'High dome rising above the inlet to store food and gases.' },
+          ja: { tag: '胃・上部', title: '胃底部ドーム', role: '食道入口の上に高く広がる大きな貯蔵・空気空間です。' },
+          zh: { tag: '胃 · 上部', title: '胃底穹窿', role: '高耸于食道入口上方的宽大储气与暂存空间。' }
+        },
+        rugae: {
+          ko: { tag: '위 · 내벽', title: '위 점막 주름(Rugae)', role: '음식이 들어오면 크게 늘어나 위액과 섞는 두꺼운 주름' },
+          en: { tag: 'Stomach · Wall', title: 'Gastric Rugae', role: 'Thick folds that expand as the stomach fills and churn food.' },
+          ja: { tag: '胃・内壁', title: '胃粘膜ひだ（ルガエ）', role: '食べ物が入ると大きく伸びて胃液と混ぜ合わせる厚いひだです。' },
+          zh: { tag: '胃 · 内壁', title: '胃黏膜皱襞', role: '进食时可大幅舒展，并将食物与胃液充分搅拌。' }
+        },
+        gastric_gland: {
+          ko: { tag: '위 · 우측 벽', title: '위샘', role: '단백질을 분해하는 펩신과 강한 염산을 분비하는 샘' },
+          en: { tag: 'Stomach · Right Wall', title: 'Gastric Gland', role: 'Secretes pepsin enzyme for protein digestion and strong acid.' },
+          ja: { tag: '胃・右壁', title: '胃腺', role: 'タンパク質を分解するペプシンと強い塩酸を分泌します。' },
+          zh: { tag: '胃 · 右壁', title: '胃腺', role: '分泌分解蛋白质的胃蛋白酶和强酸性盐酸。' }
+        },
+        mucus_layer: {
+          ko: { tag: '위 · 보호막', title: '위 점액층', role: '강산성 위산으로부터 위벽이 녹지 않도록 감싸는 보호막' },
+          en: { tag: 'Stomach · Shield', title: 'Gastric Mucus Layer', role: 'Protective mucus coating that shields the stomach wall from acid.' },
+          ja: { tag: '胃・保護膜', title: '胃粘液層', role: '強酸性の胃酸から胃壁が溶けないように守る保護膜です。' },
+          zh: { tag: '胃 · 保护层', title: '胃黏液层', role: '覆盖在胃壁表面的保护膜，防止强酸腐蚀胃壁。' }
+        },
+        gastric_pool: {
+          ko: { tag: '위 · 바닥', title: '위액 웅덩이(pH 1.5)', role: '강한 염산으로 세균을 살균하고 음식물을 녹여 소화' },
+          en: { tag: 'Stomach · Floor', title: 'Gastric Juice Pool (pH 1.5)', role: 'Strong acid sterilizes bacteria and breaks down food into chyme.' },
+          ja: { tag: '胃・底部', title: '胃液だまり（pH1.5）', role: '強い塩酸で細菌を殺菌し、食べ物を溶かして消化します。' },
+          zh: { tag: '胃 · 底部', title: '胃液池（pH 1.5）', role: '强酸性盐酸杀灭细菌并将食物溶解消化为食糜。' }
+        },
+        pyloric_sphincter: {
+          ko: { tag: '위 → 소장 출구', title: '유문 괄약근', role: '거대한 위에서 소화된 음식물을 소장으로 조금씩 배출' },
+          en: { tag: 'Stomach → Small Intestine', title: 'Pyloric Sphincter', role: 'Releases digested chyme slowly from the stomach to the small intestine.' },
+          ja: { tag: '胃 → 小腸出口', title: '幽門括約筋', role: '胃で消化された食べ物を小腸へ少しずつ送り出します。' },
+          zh: { tag: '胃 → 小肠出口', title: '幽门括约肌', role: '将胃中消化后的食糜少量分批送入小肠。' }
+        },
+        duodenal_papilla: {
+          ko: { tag: '소장 · 십이지장', title: '십이지장 유두(쓸개즙·이자액)', role: '지방 소화를 돕는 쓸개즙과 이자액이 분비되는 곳' },
+          en: { tag: 'Small Intestine · Duodenum', title: 'Duodenal Papilla (Bile & Pancreatic)', role: 'Delivers bile and pancreatic enzymes to digest fats and nutrients.' },
+          ja: { tag: '小腸・十二指腸', title: '十二指腸乳頭（胆汁・膵液）', role: '脂肪の消化を助ける胆汁と膵液が分泌される出口です。' },
+          zh: { tag: '小肠 · 十二指肠', title: '十二指肠乳头（胆汁·胰液）', role: '分泌帮助消化脂肪的胆汁与胰液的开口。' }
+        },
+        circular_folds: {
+          ko: { tag: '소장 · 공장', title: '돌림주름', role: '소장 내벽의 원형 주름으로 영양소 흡수 면적을 넓힘' },
+          en: { tag: 'Small Intestine · Jejunum', title: 'Circular Folds', role: 'Ring-shaped inner folds that slow food and boost nutrient absorption.' },
+          ja: { tag: '小腸・空腸', title: '輪状ひだ', role: '小腸内壁の輪状のひだで、栄養素の吸収面積を広げます。' },
+          zh: { tag: '小肠 · 空肠', title: '环状皱襞', role: '小肠内壁的环形皱襞，大幅增加营养吸收面积。' }
+        },
+        villi: {
+          ko: { tag: '소장 · 공장', title: '융털(Villi)', role: '수많은 미세 돌기가 표면적을 넓혀 영양소를 효율적으로 흡수' },
+          en: { tag: 'Small Intestine · Jejunum', title: 'Intestinal Villi', role: 'Countless tiny projections that massively expand absorption surface.' },
+          ja: { tag: '小腸・空腸', title: '絨毛（じゅうもう）', role: '無数の微細な突起が表面積を広げ、栄養素を効率よく吸収します。' },
+          zh: { tag: '小肠 · 空肠', title: '小肠绒毛', role: '无数微小突起极大扩展表面积，高效吸收营养物质。' }
+        },
+        capillary_lacteal: {
+          ko: { tag: '소장 · 융털 내부', title: '모세혈관과 암죽관', role: '붉은 모세혈관(수용성)·노란 암죽관(지용성)으로 영양소 흡수' },
+          en: { tag: 'Small Intestine · Inside Villus', title: 'Capillaries & Lacteal', role: 'Red capillaries absorb sugars and amino acids; yellow lacteals absorb fats.' },
+          ja: { tag: '小腸・絨毛内部', title: '毛細血管と中心リンパ管', role: '赤い毛細血管が水溶性、黄色いリンパ管が脂溶性栄養素を吸収します。' },
+          zh: { tag: '小肠 · 绒毛内部', title: '毛细血管与乳糜管', role: '红色毛细血管吸收水溶性营养，黄色乳糜管吸收脂溶性营养。' }
+        },
+        peyers_patch: {
+          ko: { tag: '소장 · 회장', title: '파이어판(면역 조직)', role: '소장 점막에서 유해 세균을 감시하는 림프 면역 조직' },
+          en: { tag: 'Small Intestine · Ileum', title: "Peyer's Patch (Immune Tissue)", role: 'Lymphoid immune tissue monitoring and defending against harmful bacteria.' },
+          ja: { tag: '小腸・回腸', title: 'パイエル板（免疫組織）', role: '小腸粘膜で有害な細菌を監視するリンパ免疫組織です。' },
+          zh: { tag: '小肠 · 回肠', title: '派尔集合淋巴结（免疫组织）', role: '在小肠黏膜中监测并抵御有害细菌的免疫组织。' }
+        },
+        ileocecal_valve: {
+          ko: { tag: '소장 → 대장', title: '회맹판', role: '대장 내용물 역류 차단 · 통과하면 대장이 2.5배 넓어짐' },
+          en: { tag: 'Small → Large Intestine', title: 'Ileocecal Valve', role: 'Prevents backflow from the colon; beyond it the tract widens 2.5x.' },
+          ja: { tag: '小腸 → 大腸', title: '回盲弁', role: '大腸からの逆流を防ぎ、通過すると大腸が2.5倍に広がります。' },
+          zh: { tag: '小肠 → 大肠', title: '回盲瓣', role: '防止大肠内容物反流，穿过后肠腔立即扩大2.5倍。' }
+        },
+        cecum_appendix: {
+          ko: { tag: '대장 · 맹장', title: '맹장과 충수', role: '대장이 시작되는 주머니와 유익균 저장·면역을 돕는 충수' },
+          en: { tag: 'Large Intestine · Cecum', title: 'Cecum & Appendix', role: 'Starting pouch of the colon with the appendix supporting gut immunity.' },
+          ja: { tag: '大腸・盲腸', title: '盲腸と虫垂', role: '大腸が始まる袋と、善玉菌の保持や免疫を助ける虫垂です。' },
+          zh: { tag: '大肠 · 盲肠', title: '盲肠与阑尾', role: '大肠起始处的囊袋，阑尾有助于保存有益菌和免疫调节。' }
+        },
+        haustra: {
+          ko: { tag: '대장 · 결장', title: '결장 팽기(Haustra)', role: '3줄 결장띠와 반달주름이 만드는 볼록한 주머니 구조' },
+          en: { tag: 'Large Intestine · Colon', title: 'Colonic Haustra', role: 'Segmented pouches formed by muscular bands that slowly mix waste.' },
+          ja: { tag: '大腸・結腸', title: '結腸膨起（ハウストラ）', role: '3本の結腸ヒモと半月ひだが作るふくらんだ袋状構造です。' },
+          zh: { tag: '大肠 · 结肠', title: '结肠袋', role: '由三条结肠带和半月襞形成的膨大囊袋结构。' }
+        },
+        microbiome: {
+          ko: { tag: '대장 · 결장', title: '장내 미생물 군집', role: '비타민을 합성하고 유해균을 막아주는 장내 유익균' },
+          en: { tag: 'Large Intestine · Colon', title: 'Gut Microbiome', role: 'Beneficial bacteria that synthesize vitamins and protect gut health.' },
+          ja: { tag: '大腸・結腸', title: '腸内細菌叢', role: 'ビタミンを合成し、有害菌の増殖を防ぐ腸内の善玉菌です。' },
+          zh: { tag: '大肠 · 结肠', title: '肠道菌群', role: '合成维生素并抑制有害菌的肠道有益微生物群。' }
+        },
+        water_absorption: {
+          ko: { tag: '대장 · 결장', title: '수분 흡수 점막', role: '소화 찌꺼기에서 남은 물과 무기염류를 흡수해 대변 형성' },
+          en: { tag: 'Large Intestine · Colon', title: 'Water-Absorbing Mucosa', role: 'Absorbs remaining water and electrolytes from residue to form stool.' },
+          ja: { tag: '大腸・結腸', title: '水分吸収粘膜', role: '消化の残りかすから水分とミネラルを吸収して便を作ります。' },
+          zh: { tag: '大肠 · 结肠', title: '水分吸收黏膜', role: '从食物残渣中吸收剩余水分和无机盐，形成粪便。' }
+        },
+        rectal_folds: {
+          ko: { tag: '직장', title: '직장 가로주름', role: '대변을 임시 저장하며 무게를 지탱하는 가로 주름' },
+          en: { tag: 'Rectum', title: 'Transverse Rectal Folds', role: 'Horizontal folds that support and temporarily hold stool.' },
+          ja: { tag: '直腸', title: '直腸横ひだ', role: '便を一時的に蓄えながら重さを支える横方向のひだです。' },
+          zh: { tag: '直肠', title: '直肠横襞', role: '暂时储存粪便并承托其重量的横向皱襞。' }
+        },
+        anal_sphincter: {
+          ko: { tag: '직장 · 출구', title: '항문 괄약근', role: '배출 시기를 조절하는 소화기관의 최종 출구 근육' },
+          en: { tag: 'Rectum · Exit', title: 'Anal Sphincter', role: 'Final muscular gateway regulating elimination at the end of the tract.' },
+          ja: { tag: '直腸・出口', title: '肛門括約筋', role: '排出のタイミングを調節する消化器官の最終出口の筋肉です。' },
+          zh: { tag: '直肠 · 出口', title: '肛门括约肌', role: '控制排便时机的消化系统最终出口肌肉。' }
+        }
+      };
+
+      function getZoneByU(u) {
+        const c = Math.max(0, Math.min(0.9999, u));
+        for (let i = 0; i < ZONES.length; i++) {
+          if (c >= ZONES[i].uStart && c < ZONES[i].uEnd) return ZONES[i];
+        }
+        return ZONES[ZONES.length - 1];
+      }
+
+      function uToAnatomicalMeters(u) {
+        const c = Math.max(0, Math.min(1, u));
+        if (c >= 1) return 9.0;
+        const z = getZoneByU(c);
+        const t = (c - z.uStart) / (z.uEnd - z.uStart);
+        return z.mStart + t * (z.mEnd - z.mStart);
+      }
+
+      function smoothstep(e0, e1, x) {
+        const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      /* =========================================================================
+         4. 상태 변수 & 안정적인 Web Speech API 4개국어 음성 안내 엔진
+         ========================================================================= */
+      let currentU = 0.005;
+      let prevAnatM = 0.0;
+      let totalWalkedMeters = 0.0;
+      let elapsedSeconds = 0.0;
+      let timerRunning = false;
+      let isFinished = false;
+      let lastZoneId = 'mouth';
+
+      const SPEED_PRESETS = [
+        { value: 0.2, short: '0.2x', label: '0.2x 초저속' },
+        { value: 0.5, short: '0.5x', label: '0.5x 저속' },
+        { value: 1.0, short: '1x',   label: '1x 보통' },
+        { value: 3.0, short: '3x',   label: '3x 고속' }
+      ];
+      let speedIndex = 1; // 기본값 0.5x (멀미 방지)
+      let speedMultiplier = SPEED_PRESETS[speedIndex].value;
+      let currentMoveVelocity = 0.0;
+      let currentTurnVelocity = 0.0;
+
+      let walkBobPhase = 0.0;
+      let userYawOffset = 0.0;
+      let userPitchOffset = 0.0;
+      let currentRigYaw = 0.0;
+
+      let headlampBoost = false;
+      let labelsVisible = true;
+
+      // VR 컨트롤러 버튼 이전 상태 (에지 트리거용)
+      const triggerPrev = [false, false];
+      const speedBtnPrev = [false, false];
+      const labelBtnPrev = [false, false];
+      const langBtnPrev = [false, false];
+
+      const observedTissueIds = new Set();
+      let activeNearbyTissue = null;
+      let lastSpokenTissueId = null;
+
+      const keys = { forward: false, backward: false, left: false, right: false };
+      const touchMove = { forward: false, backward: false, left: false, right: false };
+      let isDragging = false;
+      let lastPtrX = 0;
+      let lastPtrY = 0;
+
+      // Web Audio (음성 언락 및 구간 전환 차임)
+      let audioCtx = null;
+      let speechUnlocked = false;
+      let cachedVoices = [];
+      let speakTimer = null;
+
+      function refreshVoices() {
+        if (!('speechSynthesis' in window)) return;
+        cachedVoices = window.speechSynthesis.getVoices() || [];
+        updateVoiceStatusBadge();
+      }
+
+      if ('speechSynthesis' in window) {
+        refreshVoices();
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+
+      function findStrictVoiceForLang(langKey) {
+        const meta = LANG_META[langKey];
+        if (!meta || !meta.bcp47 || !cachedVoices.length) return null;
+
+        // 1순위: 정확한 BCP-47 프리픽스 일치 (예: zh-cn, zh-hans, ja-jp, ko-kr, en-us)
+        for (let p = 0; p < meta.prefixes.length; p++) {
+          const pref = meta.prefixes[p];
+          const found = cachedVoices.find((v) => {
+            const vl = (v.lang || '').toLowerCase().replace('_', '-');
+            return vl === pref || vl.startsWith(pref + '-') || (pref.length === 2 && vl.startsWith(pref));
+          });
+          if (found) return found;
+        }
+
+        // 2순위: 음성 이름 힌트 매칭 (다른 언어 오할당 방지)
+        const byName = cachedVoices.find((v) => {
+          const vn = (v.name || '').toLowerCase();
+          return meta.nameHints.some((h) => vn.indexOf(h) !== -1);
+        });
+        return byName || null;
+      }
+
+      function updateVoiceStatusBadge() {
+        const badge = document.getElementById('voice-status-badge');
+        if (!badge) return;
+        if (currentLang === 'off') {
+          badge.textContent = '🔇 음성 안내 음소거';
+          return;
+        }
+        if (!('speechSynthesis' in window)) {
+          badge.textContent = '⚠️ 브라우저 음성 합성 미지원';
+          return;
+        }
+        const meta = LANG_META[currentLang];
+        const voice = findStrictVoiceForLang(currentLang);
+        if (voice) {
+          badge.textContent = `🔊 ${meta.bcp47} (${voice.name.slice(0, 26)})`;
+        } else {
+          badge.textContent = `🔊 ${meta.bcp47} (기본 시스템 음성 시도)`;
         }
       }
 
-      // 내향(Inward) 노멀 와인딩
-      for (let j = 1; j <= tubularSegs; j++) {
-        for (let i = 1; i <= radialSegs; i++) {
-          const a = (radialSegs + 1) * (j - 1) + (i - 1);
-          const b = (radialSegs + 1) * j + (i - 1);
-          const c = (radialSegs + 1) * j + i;
-          const d = (radialSegs + 1) * (j - 1) + i;
-          indices.push(a, d, b);
-          indices.push(d, c, b);
+      function unlockAudioAndSpeech() {
+        if (!audioCtx) {
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AC();
+          } catch (e) { /* ignore */ }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        if (!speechUnlocked && 'speechSynthesis' in window) {
+          speechUnlocked = true;
+          refreshVoices();
+          try {
+            const silentUtter = new SpeechSynthesisUtterance('');
+            silentUtter.volume = 0;
+            window.speechSynthesis.speak(silentUtter);
+          } catch (e) { /* ignore */ }
         }
       }
 
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.68,
-        metalness: 0.05,
-        side: THREE.FrontSide
-      });
-
-      const mesh = new THREE.Mesh(geo, mat);
-      scene.add(mesh);
-    }
-
-    buildCleanAnatomicalTract();
-
-    /* =========================================================================
-       7. 깔끔한 라운드-필 3D 한글 조직 표지판 시스템 (정확히 25개)
-       ========================================================================= */
-    const tissueLabelsGroup = new THREE.Group();
-    scene.add(tissueLabelsGroup);
-    const tissueMarkers = [];
-
-    function roundRect(ctx, x, y, w, h, r) {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    }
-
-    function createPillLabelTexture(organTag, title, role, accentHex) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 680;
-      canvas.height = 176;
-      const ctx = canvas.getContext('2d');
-
-      // 미니멀 다크 글래스 필 배경
-      ctx.fillStyle = 'rgba(14, 16, 28, 0.88)';
-      roundRect(ctx, 8, 8, 664, 160, 42);
-      ctx.fill();
-
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 5;
-      ctx.stroke();
-
-      // 좌측 컬러 포인트 바
-      ctx.fillStyle = accentHex;
-      roundRect(ctx, 28, 34, 10, 108, 5);
-      ctx.fill();
-
-      // 상단 기관 태그 + 조직명
-      ctx.fillStyle = accentHex;
-      ctx.font = '700 22px "Noto Sans KR", sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(organTag, 54, 52);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 36px "Noto Sans KR", sans-serif';
-      ctx.fillText(title, 54, 98, 590);
-
-      // 하단 1줄 역할 설명
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '500 23px "Noto Sans KR", sans-serif';
-      ctx.fillText(role, 54, 142, 590);
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.minFilter = THREE.LinearFilter;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-    function addTissueMarker(id, organTag, title, role, accentHex, anchorPos, labelPos, scale = 1.0) {
-      const g = new THREE.Group();
-
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.068 * scale, 10, 10),
-        new THREE.MeshBasicMaterial({ color: accentHex })
-      );
-      dot.position.copy(anchorPos);
-      g.add(dot);
-
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([anchorPos.clone(), labelPos.clone()]);
-      const lineMat = new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0.72 });
-      g.add(new THREE.Line(lineGeo, lineMat));
-
-      const tex = createPillLabelTexture(organTag, title, role, accentHex);
-      const spriteMat = new THREE.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        opacity: 0.96,
-        depthWrite: false
-      });
-      const sprite = new THREE.Sprite(spriteMat);
-      sprite.position.copy(labelPos);
-      sprite.scale.set(1.42 * scale, 0.37 * scale, 1);
-      sprite.renderOrder = 60;
-      g.add(sprite);
-
-      tissueLabelsGroup.add(g);
-      tissueMarkers.push({
-        id, organTag, title, role, accentHex,
-        anchorPos: anchorPos.clone(),
-        group: g,
-        sprite,
-        spriteMat,
-        lineMat,
-        baseW: 1.42 * scale,
-        baseH: 0.37 * scale,
-        baseScale: scale
-      });
-    }
-
-    function getWallPoint(u, angle, inwardPull = 0.05, labelPull = 0.55) {
-      const f = getPathFrame(u);
-      const cs = getCrossSectionOffset(u, angle);
-      const wallVec = new THREE.Vector3().addScaledVector(f.right, cs.x).addScaledVector(f.up, cs.y);
-      const dist = wallVec.length();
-      const dir = wallVec.clone().normalize();
-      const anchor = f.pos.clone().addScaledVector(dir, Math.max(0.14, dist - inwardPull));
-      const label = f.pos.clone().addScaledVector(dir, Math.max(0.12, dist - labelPull));
-      return { f, dir, anchor, label };
-    }
-
-    /* =========================================================================
-       8. 7개 기관 3D 조형물 & 25개 조직 마커 배치 (깔끔·고프레임 최적화)
-       ========================================================================= */
-    const anim = {
-      epiglottis: null,
-      peristalsisRings: [],
-      pylorusRing: null,
-      gastricPool: null,
-      gastricPoolBaseY: 0,
-      gastricBubbles: null,
-      gastricBubbleData: [],
-      chymeSpheres: [],
-      bileParticles: null,
-      bileData: [],
-      microbesMesh: null,
-      microbeData: [],
-      waterParticles: null,
-      waterData: [],
-      finishRing: null
-    };
-
-    // --- [1] 구강 (마커 1~4) ---
-    function buildOralCavity() {
-      // 1. 치아(앞니·어금니)
-      const toothGeo = new THREE.BoxGeometry(0.24, 0.30, 0.18);
-      const toothMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25, metalness: 0.05 });
-      const teethMesh = new THREE.InstancedMesh(toothGeo, toothMat, 22);
-      const dummy = new THREE.Object3D();
-      const fT = getPathFrame(0.010);
-      let idx = 0;
-      for (let i = -5; i <= 5; i++) {
-        const ang = (i / 5.5) * (Math.PI * 0.44);
-        const rx = Math.sin(ang) * 1.42;
-        const rz = (1 - Math.cos(ang)) * 1.35;
-
-        dummy.position.copy(fT.pos).addScaledVector(fT.right, rx).addScaledVector(fT.up, 1.02).addScaledVector(fT.tangent, rz);
-        dummy.rotation.set(0, -ang, 0);
-        dummy.updateMatrix();
-        teethMesh.setMatrixAt(idx++, dummy.matrix);
-
-        dummy.position.copy(fT.pos).addScaledVector(fT.right, rx).addScaledVector(fT.up, -0.72).addScaledVector(fT.tangent, rz);
-        dummy.updateMatrix();
-        teethMesh.setMatrixAt(idx++, dummy.matrix);
-      }
-      teethMesh.instanceMatrix.needsUpdate = true;
-      scene.add(teethMesh);
-
-      const pTeeth = getWallPoint(0.011, Math.PI * 0.28, 0.18, 0.66);
-      addTissueMarker('teeth', '구강', '치아(앞니·어금니)', '음식물을 잘게 씹어 부수는 저작 작용', '#f8fafc', pTeeth.anchor, pTeeth.label, 0.85);
-
-      // 2. 혀와 미뢰
-      const fTongue = getPathFrame(0.022);
-      const tongue = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.92, 4.6, 8, 16),
-        new THREE.MeshStandardMaterial({ color: '#dd5d76', roughness: 0.65 })
-      );
-      tongue.position.copy(fTongue.pos).addScaledVector(fTongue.up, -1.14);
-      tongue.rotation.x = Math.PI / 2;
-      tongue.scale.set(1.2, 1.0, 0.42);
-      scene.add(tongue);
-
-      const budGeo = new THREE.SphereGeometry(0.052, 8, 8);
-      const budMat = new THREE.MeshStandardMaterial({ color: '#fecdd3', roughness: 0.5 });
-      const buds = new THREE.InstancedMesh(budGeo, budMat, 18);
-      for (let i = 0; i < 18; i++) {
-        dummy.position.copy(fTongue.pos)
-          .addScaledVector(fTongue.right, (Math.random() - 0.5) * 1.35)
-          .addScaledVector(fTongue.up, -0.72)
-          .addScaledVector(fTongue.tangent, (Math.random() - 0.5) * 3.4);
-        dummy.rotation.set(0, 0, 0);
-        dummy.updateMatrix();
-        buds.setMatrixAt(i, dummy.matrix);
-      }
-      buds.instanceMatrix.needsUpdate = true;
-      scene.add(buds);
-
-      addTissueMarker(
-        'tongue', '구강', '혀와 미뢰', '맛을 느끼고 음식물을 침과 골고루 섞음', '#fda4af',
-        fTongue.pos.clone().addScaledVector(fTongue.up, -0.70),
-        fTongue.pos.clone().addScaledVector(fTongue.up, -0.15).addScaledVector(fTongue.right, -0.32),
-        0.85
-      );
-
-      // 3. 침샘관
-      const pSaliva = getWallPoint(0.029, -0.06, 0.04, 0.58);
-      const duct = new THREE.Mesh(
-        new THREE.TorusGeometry(0.15, 0.045, 8, 16),
-        new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#0284c7', emissiveIntensity: 0.35, roughness: 0.4 })
-      );
-      duct.position.copy(pSaliva.anchor);
-      duct.lookAt(pSaliva.f.pos);
-      scene.add(duct);
-      addTissueMarker('salivary_duct', '구강', '침샘관', '녹말을 엿당으로 분해하는 아밀레이스 분비', '#7dd3fc', pSaliva.anchor, pSaliva.label, 0.82);
-
-      // 4. 목젖
-      const fUvula = getPathFrame(0.038);
-      const uvula = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.16, 0.38, 6, 12),
-        new THREE.MeshStandardMaterial({ color: '#e25c77', roughness: 0.55 })
-      );
-      uvula.position.copy(fUvula.pos).addScaledVector(fUvula.up, 0.74);
-      scene.add(uvula);
-      addTissueMarker(
-        'uvula', '구강', '목젖', '삼킬 때 코 쪽 통로를 막아 역류를 방지', '#f472b6',
-        fUvula.pos.clone().addScaledVector(fUvula.up, 0.58),
-        fUvula.pos.clone().addScaledVector(fUvula.up, 0.14).addScaledVector(fUvula.right, 0.28),
-        0.80
-      );
-    }
-
-    // --- [2] 인두 & [3] 식도 (마커 5~7) ---
-    function buildPharynxAndEsophagus() {
-      // 5. 후두개
-      const pEpi = getWallPoint(0.060, -Math.PI * 0.5, 0.05, 0.42);
-      const epi = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.34, 0.22, 0.075, 14),
-        new THREE.MeshStandardMaterial({ color: '#f9a8d4', roughness: 0.55 })
-      );
-      epi.position.copy(pEpi.anchor).addScaledVector(pEpi.f.up, 0.16);
-      epi.rotation.x = 0.5;
-      scene.add(epi);
-      anim.epiglottis = epi;
-      addTissueMarker('epiglottis', '인두', '후두개', '음식을 삼킬 때 기도를 덮어 사레를 방지', '#f9a8d4', pEpi.anchor, pEpi.label, 0.76);
-
-      // 6. 식도 점막 주름·연동 운동 (부드러운 연동 파동 링 4개)
-      const ringGeo = new THREE.TorusGeometry(0.54, 0.045, 8, 22);
-      const ringMat = new THREE.MeshStandardMaterial({
-        color: '#fda4af', emissive: '#e11d48', emissiveIntensity: 0.3, transparent: true, opacity: 0.72, roughness: 0.5
-      });
-      for (let i = 0; i < 4; i++) {
-        const m = new THREE.Mesh(ringGeo, ringMat);
-        scene.add(m);
-        anim.peristalsisRings.push({ mesh: m, phase: i / 4 });
-      }
-      const pEso = getWallPoint(0.106, Math.PI * 0.82, 0.03, 0.34);
-      addTissueMarker('eso_peristalsis', '식도', '식도 점막 주름·연동 운동', '좁은 근육 관의 연동 운동으로 음식을 위로 운반', '#fda4af', pEso.anchor, pEso.label, 0.64);
-
-      // 7. 하부 식도 괄약근(분문)
-      const fLes = getPathFrame(0.143);
-      const lesRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.44, 0.11, 10, 24),
-        new THREE.MeshStandardMaterial({ color: '#be3a56', roughness: 0.55 })
-      );
-      lesRing.position.copy(fLes.pos);
-      lesRing.lookAt(fLes.pos.clone().add(fLes.tangent));
-      scene.add(lesRing);
-
-      const pLes = getWallPoint(0.138, 0.22, 0.04, 0.30);
-      addTissueMarker('les', '식도 → 위 입구', '하부 식도 괄약근(분문)', '위산 역류 차단 · 통과하면 거대한 위가 열립니다!', '#fb7185', pLes.anchor, pLes.label, 0.64);
-    }
-
-    // --- [4] 위: 거대한 J자형 동굴 (마커 8~13) ---
-    function buildStomachCavern() {
-      const fEarly = getPathFrame(0.184);
-      const fMid = getPathFrame(0.228);
-      const fLate = getPathFrame(0.276);
-
-      // 거대 위 동굴 전용 따뜻한 조명 + 위액 반사광
-      const cavLight1 = new THREE.PointLight('#ffd2dc', 2.2, 42);
-      cavLight1.position.copy(fEarly.pos).add(new THREE.Vector3(-1.4, 5.8, 0));
-      scene.add(cavLight1);
-
-      const cavLight2 = new THREE.PointLight('#ffc4d0', 2.4, 46);
-      cavLight2.position.copy(fMid.pos).add(new THREE.Vector3(-1.8, 5.2, 0));
-      scene.add(cavLight2);
-
-      const cavLight3 = new THREE.PointLight('#ffd0d8', 2.0, 38);
-      cavLight3.position.copy(fLate.pos).add(new THREE.Vector3(0.4, 3.0, 0));
-      scene.add(cavLight3);
-
-      const poolBounce = new THREE.PointLight('#bef264', 2.2, 34);
-      poolBounce.position.copy(fMid.pos).add(new THREE.Vector3(-1.2, -2.8, 0));
-      scene.add(poolBounce);
-
-      // 깔끔한 반투명 민트-앰버 위액 웅덩이
-      const poolGeo = new THREE.PlaneGeometry(17.5, 29.0, 22, 34);
-      poolGeo.rotateX(-Math.PI / 2);
-      const poolMat = new THREE.MeshStandardMaterial({
-        color: '#a3e67a',
-        emissive: '#3f6212',
-        emissiveIntensity: 0.38,
-        transparent: true,
-        opacity: 0.66,
-        roughness: 0.16,
-        metalness: 0.08,
-        side: THREE.DoubleSide
-      });
-      const poolMesh = new THREE.Mesh(poolGeo, poolMat);
-      anim.gastricPoolBaseY = fMid.pos.y - 3.7;
-      poolMesh.position.set(fMid.pos.x - 1.1, anim.gastricPoolBaseY, fMid.pos.z + 1.4);
-      poolMesh.rotation.y = Math.atan2(-fMid.tangent.x, -fMid.tangent.z);
-      scene.add(poolMesh);
-      anim.gastricPool = poolMesh;
-
-      // 깔끔하게 떠오르는 위액 기포 (72개 InstancedMesh)
-      const bubbleCount = 72;
-      const bubbleMesh = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(0.16, 8, 8),
-        new THREE.MeshStandardMaterial({
-          color: '#ecfccb', emissive: '#84cc16', emissiveIntensity: 0.5, transparent: true, opacity: 0.72, roughness: 0.2
-        }),
-        bubbleCount
-      );
-      for (let i = 0; i < bubbleCount; i++) {
-        const u = 0.168 + Math.random() * 0.115;
-        const f = getPathFrame(u);
-        anim.gastricBubbleData.push({
-          basePos: new THREE.Vector3(
-            f.pos.x - 1.1 + (Math.random() - 0.5) * 9.0,
-            anim.gastricPoolBaseY - 0.25,
-            f.pos.z + (Math.random() - 0.5) * 3.0
-          ),
-          speed: 0.7 + Math.random() * 1.0,
-          phase: Math.random() * 4.0,
-          maxLift: 2.8 + Math.random() * 2.5,
-          scale: 0.55 + Math.random() * 1.2
+      function playChime(isFinish) {
+        if (currentLang === 'off' || !audioCtx || audioCtx.state !== 'running') return;
+        const now = audioCtx.currentTime;
+        const notes = isFinish ? [523.25, 659.25, 783.99, 1046.5] : [493.88, 659.25];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          g.gain.setValueAtTime(0.001, now + idx * 0.08);
+          g.gain.linearRampToValueAtTime(0.06, now + idx * 0.08 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.24);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.26);
         });
       }
-      scene.add(bubbleMesh);
-      anim.gastricBubbles = bubbleMesh;
 
-      // 매끈하게 양식화된 음식물 덩어리(미즙, Chyme) 10개
-      const chymeMat1 = new THREE.MeshStandardMaterial({ color: '#e6a84c', roughness: 0.62 });
-      const chymeMat2 = new THREE.MeshStandardMaterial({ color: '#d99038', roughness: 0.62 });
-      const chymeGeo = new THREE.SphereGeometry(0.62, 16, 12);
-      for (let i = 0; i < 10; i++) {
-        const u = 0.178 + (i / 10) * 0.10;
-        const f = getPathFrame(u);
-        const m = new THREE.Mesh(chymeGeo, i % 2 === 0 ? chymeMat1 : chymeMat2);
-        const sc = 0.65 + (i % 3) * 0.22;
-        m.scale.set(sc * 1.18, sc * 0.76, sc);
-        const bx = f.pos.x - 1.3 + (Math.random() - 0.5) * 7.2;
-        const bz = f.pos.z + (Math.random() - 0.5) * 2.6;
-        m.position.set(bx, anim.gastricPoolBaseY + 0.1, bz);
-        scene.add(m);
-        anim.chymeSpheres.push({ mesh: m, baseX: bx, phase: i * 0.9, rotSpeed: 0.28 + (i % 4) * 0.08 });
+      function speakText(text) {
+        if (currentLang === 'off' || !text || !('speechSynthesis' in window)) return;
+        const meta = LANG_META[currentLang];
+        if (!meta || !meta.bcp47) return;
+
+        if (speakTimer) clearTimeout(speakTimer);
+        try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+
+        speakTimer = setTimeout(() => {
+          try {
+            if (!cachedVoices.length) refreshVoices();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = meta.bcp47;
+            const matchedVoice = findStrictVoiceForLang(currentLang);
+            if (matchedVoice) utter.voice = matchedVoice;
+            utter.rate = currentLang === 'ko' ? 1.0 : 0.96;
+            utter.pitch = 1.0;
+            utter.volume = 1.0;
+
+            // GC로 인한 음성 끊김 방지
+            window._currentUtterance = utter;
+            utter.onend = () => { if (window._currentUtterance === utter) window._currentUtterance = null; };
+            utter.onerror = () => { if (window._currentUtterance === utter) window._currentUtterance = null; };
+            window.speechSynthesis.speak(utter);
+          } catch (e) { /* ignore */ }
+        }, 80);
       }
 
-      // 위샘 분비구 & 위 점액층(깔끔한 반투명 보호막)
-      const pGland = getWallPoint(0.242, 0.14, 0.24, 3.1);
-      const glandRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.58, 0.16, 10, 20),
-        new THREE.MeshStandardMaterial({ color: '#bef264', emissive: '#65a30d', emissiveIntensity: 0.45, roughness: 0.4 })
-      );
-      glandRing.position.copy(pGland.anchor);
-      glandRing.lookAt(pGland.f.pos);
-      scene.add(glandRing);
+      function speakTissue(tissueId) {
+        if (currentLang === 'off') return;
+        const entry = TISSUE_I18N[tissueId];
+        if (!entry) return;
+        const t = entry[currentLang] || entry.ko;
+        speakText(`${t.title}. ${t.role}`);
+      }
 
-      const pMucus = getWallPoint(0.264, -0.14, 0.18, 2.9);
-      const mucusLayer = new THREE.Mesh(
-        new THREE.SphereGeometry(2.2, 18, 12),
-        new THREE.MeshStandardMaterial({
-          color: '#fef08a', emissive: '#eab308', emissiveIntensity: 0.2,
-          transparent: true, opacity: 0.34, roughness: 0.18
-        })
-      );
-      mucusLayer.scale.set(1.25, 0.24, 1.4);
-      mucusLayer.position.copy(pMucus.anchor);
-      mucusLayer.lookAt(pMucus.f.pos);
-      scene.add(mucusLayer);
+      function speakCurrentContext() {
+        if (currentLang === 'off') return;
+        if (activeNearbyTissue) {
+          speakTissue(activeNearbyTissue.id);
+        } else {
+          const z = getZoneByU(currentU);
+          const zi = z.i18n[currentLang] || z.i18n.ko;
+          speakText(`${zi.name}. ${zi.fact}`);
+        }
+      }
 
-      // 유문 괄약근 출구 링
-      const fPyl = getPathFrame(0.312);
-      const pylRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.66, 0.16, 10, 24),
-        new THREE.MeshStandardMaterial({ color: '#a8334b', roughness: 0.55 })
-      );
-      pylRing.position.copy(fPyl.pos);
-      pylRing.lookAt(fPyl.pos.clone().add(fPyl.tangent));
-      scene.add(pylRing);
-      anim.pylorusRing = pylRing;
+      /* =========================================================================
+         5. Three.js r128 씬, 렌더러, 차분한 실제 내시경 조명 & VR 리그
+         ========================================================================= */
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#12070b');
+      scene.fog = new THREE.FogExp2('#15080d', 0.022);
 
-      // 위 내부 6개 깔끔한 조직 표지판 (8~13)
-      const pFundus = getWallPoint(0.182, Math.PI * 0.55, 0.38, 4.0);
-      addTissueMarker('fundus', '위 · 상단', '위저부 돔', '식도 입구 위로 높게 솟은 거대한 공기·저장 공간', '#fde047', pFundus.anchor, pFundus.label, 1.75);
+      const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.05, 160);
 
-      const pRugae = getWallPoint(0.214, Math.PI * 0.80, 0.35, 3.6);
-      addTissueMarker('rugae', '위 · 내벽', '위 점막 주름(Rugae)', '음식이 들어오면 크게 늘어나 위액과 섞는 두꺼운 주름', '#fda4af', pRugae.anchor, pRugae.label, 1.75);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.80; // 차분하고 편안한 내시경 노출
+      container.appendChild(renderer.domElement);
 
-      addTissueMarker('gastric_gland', '위 · 우측 벽', '위샘', '단백질을 분해하는 펩신과 강한 염산을 분비하는 샘', '#bef264', pGland.anchor, pGland.label, 1.65);
+      const cameraRig = new THREE.Group();
+      cameraRig.add(camera);
+      scene.add(cameraRig);
 
-      addTissueMarker('mucus_layer', '위 · 보호막', '위 점액층', '강산성 위산으로부터 위벽이 녹지 않도록 감싸는 보호막', '#fef08a', pMucus.anchor, pMucus.label, 1.65);
+      // 균형 잡힌 내시경 환경광 (과도한 밝기 배제)
+      const ambientLight = new THREE.AmbientLight('#ffdbe4', 0.28);
+      scene.add(ambientLight);
 
-      const poolAnchor = new THREE.Vector3(fMid.pos.x - 0.9, anim.gastricPoolBaseY + 0.15, fMid.pos.z);
-      const poolLabel = new THREE.Vector3(fMid.pos.x - 0.5, anim.gastricPoolBaseY + 2.4, fMid.pos.z);
-      addTissueMarker('gastric_pool', '위 · 바닥', '위액 웅덩이(pH 1.5)', '강한 염산으로 세균을 살균하고 음식물을 녹여 소화', '#d9f99d', poolAnchor, poolLabel, 1.75);
+      const hemiLight = new THREE.HemisphereLight('#f0cbd6', '#2b1018', 0.36);
+      scene.add(hemiLight);
 
-      const pPyl = getWallPoint(0.304, -Math.PI * 0.62, 0.14, 1.0);
-      addTissueMarker('pyloric_sphincter', '위 → 소장 출구', '유문 괄약근', '거대한 위에서 소화된 음식물을 소장으로 조금씩 배출', '#fbbf24', pPyl.anchor, pPyl.label, 1.0);
-    }
+      // 내시경 헤드램프 (보통 0.75 / 강함 1.25)
+      const headlampPoint = new THREE.PointLight('#fff4eb', 0.75, 28, 1.2);
+      headlampPoint.position.set(0, 0.12, 0.1);
+      camera.add(headlampPoint);
 
-    // --- [5] 소장 (마커 14~18) ---
-    function buildSmallIntestine() {
-      // 14. 십이지장 유두(쓸개즙·이자액)
-      const pPap = getWallPoint(0.336, 0.12, 0.04, 0.46);
-      const papilla = new THREE.Mesh(
-        new THREE.ConeGeometry(0.18, 0.25, 12),
-        new THREE.MeshStandardMaterial({ color: '#84cc16', emissive: '#4d7c0f', emissiveIntensity: 0.4, roughness: 0.5 })
-      );
-      papilla.position.copy(pPap.anchor);
-      papilla.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pPap.dir.clone().negate());
-      scene.add(papilla);
+      const headlampSpot = new THREE.SpotLight('#fff8f2', 0.95, 48, Math.PI / 2.6, 0.72, 1.1);
+      headlampSpot.position.set(0, 0.1, 0);
+      headlampSpot.target.position.set(0, 0, -10);
+      camera.add(headlampSpot);
+      camera.add(headlampSpot.target);
 
-      const bileCount = 36;
-      const bileMesh = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(0.046, 6, 6),
-        new THREE.MeshBasicMaterial({ color: '#a3e635' }),
-        bileCount
-      );
-      for (let i = 0; i < bileCount; i++) {
-        anim.bileData.push({
-          origin: pPap.anchor.clone(),
-          dir: pPap.dir.clone().negate(),
-          tangent: pPap.f.tangent.clone(),
-          sx: (Math.random() - 0.5) * 0.6,
-          sy: (Math.random() - 0.5) * 0.6,
-          speed: 0.5 + Math.random() * 0.65,
-          phase: Math.random() * 1.8
+      // 심플한 VR 컨트롤러 비주얼
+      function createControllerVisual(colorHex) {
+        const g = new THREE.Group();
+        const grip = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.016, 0.02, 0.11, 10),
+          new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.4 })
+        );
+        grip.rotation.x = Math.PI / 2.6;
+        grip.position.set(0, -0.02, 0.03);
+        g.add(grip);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.032, 0.0045, 8, 18),
+          new THREE.MeshBasicMaterial({ color: colorHex })
+        );
+        ring.position.set(0, 0.01, -0.02);
+        g.add(ring);
+        return g;
+      }
+
+      const ctrl0 = renderer.xr.getController(0);
+      ctrl0.add(createControllerVisual('#38bdf8'));
+      cameraRig.add(ctrl0);
+
+      const ctrl1 = renderer.xr.getController(1);
+      ctrl1.add(createControllerVisual('#f472b6'));
+      cameraRig.add(ctrl1);
+
+      /* =========================================================================
+         6. 연속 3D 스플라인 경로 (CatmullRomCurve3)
+         ========================================================================= */
+      const pathPoints = [
+        // 1) 구강
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -6.2),
+        new THREE.Vector3(0, -0.2, -12.0),
+        // 2) 인두
+        new THREE.Vector3(0, -2.2, -17.0),
+        new THREE.Vector3(0, -6.0, -20.5),
+        // 3) 식도
+        new THREE.Vector3(0, -12.2, -24.0),
+        new THREE.Vector3(0.2, -18.5, -27.5),
+        new THREE.Vector3(0.4, -24.5, -31.0),
+        // 4) 위 (거대한 J자형 동굴, 약 32유닛)
+        new THREE.Vector3(-1.4, -27.0, -38.0),
+        new THREE.Vector3(-4.0, -29.2, -46.8),
+        new THREE.Vector3(-2.4, -29.8, -55.5),
+        new THREE.Vector3(2.8, -28.6, -63.5),
+        new THREE.Vector3(6.2, -27.5, -69.5),
+        // 5) 소장 (6.20m 비중)
+        new THREE.Vector3(10.0, -28.0, -76.5),
+        new THREE.Vector3(11.5, -28.6, -85.0),
+        new THREE.Vector3(2.8, -29.2, -92.5),
+        new THREE.Vector3(-8.2, -29.8, -99.5),
+        new THREE.Vector3(-10.5, -30.4, -108.5),
+        new THREE.Vector3(-1.0, -31.0, -116.0),
+        new THREE.Vector3(9.2, -31.6, -123.5),
+        new THREE.Vector3(10.5, -32.2, -132.5),
+        new THREE.Vector3(0.5, -32.8, -140.0),
+        new THREE.Vector3(-9.6, -33.4, -147.5),
+        new THREE.Vector3(-9.2, -34.0, -156.5),
+        new THREE.Vector3(1.4, -34.6, -164.0),
+        new THREE.Vector3(9.5, -35.2, -172.5),
+        new THREE.Vector3(4.2, -35.8, -181.5),
+        new THREE.Vector3(-6.2, -36.4, -190.0),
+        // 6) 대장
+        new THREE.Vector3(-13.0, -35.0, -200.5),
+        new THREE.Vector3(-14.5, -28.6, -212.5),
+        new THREE.Vector3(-8.2, -24.2, -224.0),
+        new THREE.Vector3(4.8, -24.2, -233.5),
+        new THREE.Vector3(13.0, -29.2, -243.5),
+        new THREE.Vector3(9.6, -35.5, -254.0),
+        // 7) 직장
+        new THREE.Vector3(2.4, -38.0, -263.5),
+        new THREE.Vector3(0.0, -38.8, -273.0),
+        new THREE.Vector3(0.0, -39.0, -281.5)
+      ];
+
+      const curve = new THREE.CatmullRomCurve3(pathPoints, false, 'catmullrom', 0.45);
+      const worldUpVec = new THREE.Vector3(0, 1, 0);
+
+      function getPathFrame(u) {
+        const c = Math.max(0, Math.min(1, u));
+        const pos = curve.getPointAt(c);
+        const tangent = curve.getTangentAt(c).normalize();
+        const right = new THREE.Vector3().crossVectors(tangent, worldUpVec).normalize();
+        if (right.lengthSq() < 0.0001) right.set(1, 0, 0);
+        const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
+        return { pos, tangent, right, up };
+      }
+
+      /* =========================================================================
+         7. 기관별 해부학 단면 함수 & 매트-새틴 버텍스 컬러 3D 메시 생성
+         ========================================================================= */
+      function getCrossSectionOffset(u, angle) {
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+
+        // [1] 구강: 아치형 입천장 + 평평한 혀 바닥
+        if (u < 0.044) {
+          const t = u / 0.044;
+          const narrow = smoothstep(0.68, 1.0, t);
+          const rx = THREE.MathUtils.lerp(1.75, 1.02, narrow);
+          const ry = THREE.MathUtils.lerp(1.38, 0.94, narrow);
+          let x = cos * rx;
+          let y = sin * ry;
+          if (sin > 0) y *= 1.14;
+          else y = Math.max(y * 0.78, -0.86 + narrow * 0.14);
+          return { x, y };
+        }
+        // [2] 인두
+        if (u < 0.078) {
+          const t = (u - 0.044) / (0.078 - 0.044);
+          const r = THREE.MathUtils.lerp(1.0, 0.60, smoothstep(0, 1, t));
+          return { x: cos * r * 1.04, y: sin * r * 0.96 };
+        }
+        // [3] 식도 (좁은 별 모양 주름 관 + 분문 조임)
+        if (u < 0.145) {
+          const starFolds = Math.cos(angle * 6) * 0.085;
+          const lesPinch = Math.exp(-Math.pow((u - 0.143) / 0.0045, 2)) * 0.20;
+          const r = 0.60 + starFolds - lesPinch;
+          return { x: cos * r, y: sin * r };
+        }
+        // [4] 위: 거대한 비대칭 J자형 동굴 (폭·높이 ~15-16유닛)
+        if (u < 0.315) {
+          const t = (u - 0.145) / (0.315 - 0.145);
+          const openEnv = smoothstep(0.0, 0.13, t);
+          const closeEnv = 1.0 - smoothstep(0.76, 0.99, t);
+          const env = openEnv * closeEnv;
+
+          const rx = 0.60 + env * 7.1;
+          const ry = 0.60 + env * 6.3;
+
+          const fundusArc = Math.sin(smoothstep(0.02, 0.56, t) * Math.PI);
+          const bodyArc = Math.sin(smoothstep(0.05, 0.88, t) * Math.PI);
+
+          const ox = -env * 1.55;
+          const oy = env * 1.45 + fundusArc * 1.35;
+
+          let x = ox + cos * rx;
+          let y = oy + sin * ry;
+
+          if (sin > 0) y += Math.pow(sin, 1.35) * fundusArc * 2.5;
+          if (cos < 0) x -= Math.pow(-cos, 1.3) * bodyArc * 1.6;
+          if (sin < 0) y -= Math.pow(-sin, 1.2) * env * 0.85;
+
+          const rugae =
+            Math.sin(angle * 8 + Math.sin(t * 8) * 1.6 + t * 14) * 0.46 +
+            Math.cos(angle * 14 - t * 10) * 0.14;
+          const rugaeMask = env * (1.0 - 0.35 * Math.max(0, -sin));
+          x += cos * rugae * rugaeMask;
+          y += sin * rugae * rugaeMask;
+
+          const pylorusPinch = Math.exp(-Math.pow((u - 0.312) / 0.005, 2));
+          if (pylorusPinch > 0.01) {
+            const shrink = 1.0 - pylorusPinch * 0.40;
+            x *= shrink;
+            y *= shrink;
+          }
+          return { x, y };
+        }
+        // [5] 소장: 돌림주름 + 회맹판 조임
+        if (u < 0.775) {
+          const t = (u - 0.315) / (0.775 - 0.315);
+          const baseR = THREE.MathUtils.lerp(0.94, 0.72, t);
+          const edgeFade = smoothstep(0.0, 0.02, t) * (1.0 - smoothstep(0.97, 1.0, t));
+          const circularFold = -Math.pow(Math.max(0, Math.sin(t * Math.PI * 165)), 3) * 0.12 * edgeFade;
+          const icvPinch = Math.exp(-Math.pow((u - 0.773) / 0.004, 2)) * 0.22;
+          const r = baseR + circularFold - icvPinch;
+          return { x: cos * r, y: sin * r };
+        }
+        // [6] 대장: 2.5배 확장 + 결장 팽기 + 3줄 결장띠
+        if (u < 0.942) {
+          const t = (u - 0.775) / (0.942 - 0.775);
+          const widen = smoothstep(0.0, 0.035, t);
+          const baseR = THREE.MathUtils.lerp(0.72, THREE.MathUtils.lerp(2.35, 1.78, t), widen);
+          const haustra = -Math.pow(Math.max(0, Math.sin(t * Math.PI * 22)), 6) * 0.50 * widen;
+          const taenia = -Math.pow(Math.abs(Math.sin(angle * 1.5)), 5) * 0.28 * widen;
+          const cecum = (1.0 - smoothstep(0.0, 0.14, t)) * widen * Math.max(0, -sin) * 0.48;
+          const r = baseR + haustra + taenia + cecum;
+          return { x: cos * r, y: sin * r };
+        }
+        // [7] 직장: 직장 팽대부 + 3개 가로주름 -> 항문 괄약근
+        const t = (u - 0.942) / (1.000 - 0.942);
+        const ampulla = 1.56 + Math.sin(t * Math.PI * 0.85) * 0.24;
+        let r = THREE.MathUtils.lerp(ampulla, 0.55, smoothstep(0.68, 1.0, t));
+        const f1 = Math.exp(-Math.pow((t - 0.22) / 0.036, 2)) * Math.max(0, cos) * 0.36;
+        const f2 = Math.exp(-Math.pow((t - 0.45) / 0.036, 2)) * Math.max(0, -cos) * 0.40;
+        const f3 = Math.exp(-Math.pow((t - 0.66) / 0.036, 2)) * Math.max(0, cos) * 0.34;
+        r -= (f1 + f2 + f3);
+        return { x: cos * r, y: sin * r };
+      }
+
+      function getZoneColorAtU(u) {
+        for (let i = 0; i < ZONES.length; i++) {
+          const z = ZONES[i];
+          if (u >= z.uStart && u <= z.uEnd) {
+            const lt = (u - z.uStart) / (z.uEnd - z.uStart);
+            const next = ZONES[Math.min(i + 1, ZONES.length - 1)];
+            return z.color.clone().lerp(next.color, smoothstep(0.84, 1.0, lt));
+          }
+        }
+        return ZONES[ZONES.length - 1].color.clone();
+      }
+
+      function buildCleanAnatomicalTract() {
+        const tubularSegs = 560;
+        const radialSegs = 32;
+        const positions = [];
+        const colors = [];
+        const indices = [];
+        const v = new THREE.Vector3();
+
+        for (let i = 0; i <= tubularSegs; i++) {
+          const u = i / tubularSegs;
+          const f = getPathFrame(u);
+          const baseColor = getZoneColorAtU(u);
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const angle = (j / radialSegs) * Math.PI * 2;
+            const cs = getCrossSectionOffset(u, angle);
+            v.copy(f.pos).addScaledVector(f.right, cs.x).addScaledVector(f.up, cs.y);
+            positions.push(v.x, v.y, v.z);
+
+            let shade = 0.88 + 0.12 * Math.sin(angle * 2 + u * 80);
+            if (u >= 0.145 && u <= 0.315) {
+              const t = (u - 0.145) / (0.315 - 0.145);
+              const rugaeShade = Math.sin(angle * 8 + Math.sin(t * 8) * 1.6 + t * 14);
+              shade = 0.72 + 0.28 * (rugaeShade * 0.5 + 0.5);
+            } else if (u >= 0.775 && u <= 0.942) {
+              const t = (u - 0.775) / (0.942 - 0.775);
+              const hShade = Math.sin(t * Math.PI * 22);
+              shade = 0.82 + 0.18 * (hShade * 0.5 + 0.5);
+            }
+            colors.push(
+              Math.min(1, baseColor.r * shade),
+              Math.min(1, baseColor.g * shade),
+              Math.min(1, baseColor.b * shade)
+            );
+          }
+        }
+
+        for (let j = 1; j <= tubularSegs; j++) {
+          for (let i = 1; i <= radialSegs; i++) {
+            const a = (radialSegs + 1) * (j - 1) + (i - 1);
+            const b = (radialSegs + 1) * j + (i - 1);
+            const c = (radialSegs + 1) * j + i;
+            const d = (radialSegs + 1) * (j - 1) + i;
+            indices.push(a, d, b);
+            indices.push(d, c, b);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.68,
+          metalness: 0.04,
+          side: THREE.FrontSide
         });
+
+        scene.add(new THREE.Mesh(geo, mat));
       }
-      scene.add(bileMesh);
-      anim.bileParticles = bileMesh;
-      addTissueMarker('duodenal_papilla', '소장 · 십이지장', '십이지장 유두(쓸개즙·이자액)', '지방 소화를 돕는 쓸개즙과 이자액이 분비되는 곳', '#a3e635', pPap.anchor, pPap.label, 0.76);
 
-      // 15. 돌림주름
-      const pCirc = getWallPoint(0.415, Math.PI * 0.78, 0.05, 0.44);
-      addTissueMarker('circular_folds', '소장 · 공장', '돌림주름', '소장 내벽의 원형 주름으로 영양소 흡수 면적을 넓힘', '#fdba74', pCirc.anchor, pCirc.label, 0.74);
+      buildCleanAnatomicalTract();
 
-      // 16. 융털(Villi) — 주요 구간에 정돈된 720개 InstancedMesh (고프레임 유지)
-      const villiCount = 720;
-      const villusGeo = new THREE.CapsuleGeometry(0.036, 0.16, 4, 6);
-      villusGeo.translate(0, 0.10, 0);
-      const villusMat = new THREE.MeshStandardMaterial({ color: '#f3a688', roughness: 0.65 });
-      const villiMesh = new THREE.InstancedMesh(villusGeo, villusMat, villiCount);
-      const dummy = new THREE.Object3D();
-      const upVec = new THREE.Vector3(0, 1, 0);
+      /* =========================================================================
+         8. 25개 다국어 3D 조직 표지판 시스템 (언어 전환 시 즉시 재생성)
+         ========================================================================= */
+      const tissueLabelsGroup = new THREE.Group();
+      scene.add(tissueLabelsGroup);
+      const tissueMarkers = [];
 
-      for (let i = 0; i < villiCount; i++) {
-        const u = 0.360 + (i / villiCount) * 0.390;
-        const ang = (i * 2.39996) % (Math.PI * 2);
-        const pv = getWallPoint(u, ang, 0.02, 0.3);
-        dummy.position.copy(pv.anchor);
-        dummy.quaternion.setFromUnitVectors(upVec, pv.dir.clone().negate());
-        const s = 0.85 + (i % 4) * 0.08;
-        dummy.scale.set(s, s, s);
-        dummy.updateMatrix();
-        villiMesh.setMatrixAt(i, dummy.matrix);
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
       }
-      villiMesh.instanceMatrix.needsUpdate = true;
-      scene.add(villiMesh);
 
-      const pVilli = getWallPoint(0.485, 0.25, 0.04, 0.44);
-      addTissueMarker('villi', '소장 · 공장', '융털(Villi)', '수많은 미세 돌기가 표면적을 넓혀 영양소를 효율적으로 흡수', '#fb923c', pVilli.anchor, pVilli.label, 0.74);
+      function createPillLabelTexture(organTag, title, role, accentHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 720;
+        canvas.height = 184;
+        const ctx = canvas.getContext('2d');
 
-      // 17. 모세혈관과 암죽관 (확대 단면 모형)
-      const pCap = getWallPoint(0.565, -0.22, 0.02, 0.44);
-      const giantVillus = new THREE.Group();
-      giantVillus.position.copy(pCap.anchor);
-      giantVillus.quaternion.setFromUnitVectors(upVec, pCap.dir.clone().negate());
-
-      const shell = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.18, 0.32, 8, 14),
-        new THREE.MeshStandardMaterial({ color: '#fed7aa', transparent: true, opacity: 0.32, depthWrite: false, roughness: 0.4 })
-      );
-      shell.position.y = 0.25;
-      giantVillus.add(shell);
-
-      const lacteal = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.04, 0.28, 6, 8),
-        new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#ca8a04', emissiveIntensity: 0.55 })
-      );
-      lacteal.position.y = 0.24;
-      giantVillus.add(lacteal);
-
-      const capPts = [];
-      for (let k = 0; k <= 12; k++) {
-        const a = k * 0.85;
-        capPts.push(new THREE.Vector3(Math.cos(a) * 0.11, 0.06 + (k / 12) * 0.38, Math.sin(a) * 0.11));
-      }
-      giantVillus.add(new THREE.Mesh(
-        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(capPts), 20, 0.02, 6, false),
-        new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#dc2626', emissiveIntensity: 0.55 })
-      ));
-      scene.add(giantVillus);
-
-      addTissueMarker(
-        'capillary_lacteal', '소장 · 융털 내부', '모세혈관과 암죽관',
-        '붉은 모세혈관(수용성)·노란 암죽관(지용성)으로 영양소 흡수', '#f87171',
-        pCap.anchor.clone().addScaledVector(pCap.dir, -0.25), pCap.label, 0.74
-      );
-
-      // 18. 파이어판(면역 조직)
-      const pPeyer = getWallPoint(0.680, Math.PI * 0.72, 0.02, 0.40);
-      const peyerMat = new THREE.MeshStandardMaterial({ color: '#e9d5ff', emissive: '#7e22ce', emissiveIntensity: 0.3, roughness: 0.5 });
-      for (let i = 0; i < 8; i++) {
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), peyerMat);
-        const pp = getWallPoint(0.678 + Math.floor(i / 3) * 0.003, Math.PI * 0.66 + (i % 3) * 0.16, 0.02, 0.3);
-        dome.position.copy(pp.anchor);
-        scene.add(dome);
-      }
-      addTissueMarker('peyers_patch', '소장 · 회장', '파이어판(면역 조직)', '소장 점막에서 유해 세균을 감시하는 림프 면역 조직', '#d8b4fe', pPeyer.anchor, pPeyer.label, 0.72);
-    }
-
-    // --- [6] 대장 (마커 19~23) ---
-    function buildLargeIntestine() {
-      // 19. 회맹판
-      const fIcv = getPathFrame(0.773);
-      const icvRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.50, 0.11, 10, 22),
-        new THREE.MeshStandardMaterial({ color: '#a855f7', roughness: 0.5 })
-      );
-      icvRing.position.copy(fIcv.pos);
-      icvRing.lookAt(fIcv.pos.clone().add(fIcv.tangent));
-      scene.add(icvRing);
-
-      const pIcv = getWallPoint(0.768, -0.24, 0.04, 0.38);
-      addTissueMarker('ileocecal_valve', '소장 → 대장', '회맹판', '대장 내용물 역류 차단 · 통과하면 대장이 2.5배 넓어짐', '#c084fc', pIcv.anchor, pIcv.label, 0.72);
-
-      // 20. 맹장과 충수
-      const pCecum = getWallPoint(0.796, -Math.PI * 0.35, 0.08, 1.2);
-      const appendixRim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.42, 0.13, 10, 20),
-        new THREE.MeshStandardMaterial({ color: '#9d587c', roughness: 0.6 })
-      );
-      appendixRim.position.copy(pCecum.anchor);
-      appendixRim.lookAt(pCecum.f.pos);
-      scene.add(appendixRim);
-
-      const appendixHole = new THREE.Mesh(
-        new THREE.CircleGeometry(0.35, 16),
-        new THREE.MeshBasicMaterial({ color: '#180a10', side: THREE.DoubleSide })
-      );
-      appendixHole.position.copy(pCecum.anchor).addScaledVector(pCecum.dir, 0.04);
-      appendixHole.lookAt(pCecum.f.pos);
-      scene.add(appendixHole);
-      addTissueMarker('cecum_appendix', '대장 · 맹장', '맹장과 충수', '대장이 시작되는 주머니와 유익균 저장·면역을 돕는 충수', '#e879f9', pCecum.anchor, pCecum.label, 1.15);
-
-      // 21. 결장 팽기(Haustra)
-      const pHaustra = getWallPoint(0.842, Math.PI * 0.32, 0.10, 1.2);
-      addTissueMarker('haustra', '대장 · 결장', '결장 팽기(Haustra)', '3줄 결장띠와 반달주름이 만드는 볼록한 주머니 구조', '#93c5fd', pHaustra.anchor, pHaustra.label, 1.15);
-
-      // 22. 장내 미생물 군집 (깔끔한 90개 캡슐 유익균)
-      const microbeCount = 90;
-      const microbesMesh = new THREE.InstancedMesh(
-        new THREE.CapsuleGeometry(0.055, 0.14, 4, 8),
-        new THREE.MeshStandardMaterial({ color: '#4ade80', emissive: '#16a34a', emissiveIntensity: 0.35, roughness: 0.4 }),
-        microbeCount
-      );
-      for (let i = 0; i < microbeCount; i++) {
-        const u = 0.865 + Math.random() * 0.052;
-        const ang = Math.random() * Math.PI * 2;
-        const pm = getWallPoint(u, ang, 0.22 + Math.random() * 0.35, 0.5);
-        anim.microbeData.push({
-          basePos: pm.anchor.clone(),
-          phase: Math.random() * Math.PI * 2,
-          rot: new THREE.Vector3(Math.random() * 3, Math.random() * 3, Math.random() * 3)
-        });
-      }
-      scene.add(microbesMesh);
-      anim.microbesMesh = microbesMesh;
-
-      const pMic = getWallPoint(0.884, Math.PI * 0.82, 0.24, 1.15);
-      addTissueMarker('microbiome', '대장 · 결장', '장내 미생물 군집', '비타민을 합성하고 유해균을 막아주는 장내 유익균', '#4ade80', pMic.anchor, pMic.label, 1.1);
-
-      // 23. 수분 흡수 점막 (푸른 수분 입자 흡수 시각화)
-      const waterCount = 60;
-      const waterMesh = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(0.075, 8, 8),
-        new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
-        waterCount
-      );
-      for (let i = 0; i < waterCount; i++) {
-        const u = 0.895 + Math.random() * 0.04;
-        const f = getPathFrame(u);
-        anim.waterData.push({
-          center: f.pos.clone(), right: f.right.clone(), up: f.up.clone(),
-          angle: Math.random() * Math.PI * 2, speed: 0.42 + Math.random() * 0.5, phase: Math.random() * 2
-        });
-      }
-      scene.add(waterMesh);
-      anim.waterParticles = waterMesh;
-
-      const pWater = getWallPoint(0.916, -0.18, 0.14, 1.1);
-      addTissueMarker('water_absorption', '대장 · 결장', '수분 흡수 점막', '소화 찌꺼기에서 남은 물과 무기염류를 흡수해 대변 형성', '#38bdf8', pWater.anchor, pWater.label, 1.1);
-    }
-
-    // --- [7] 직장 (마커 24~25) ---
-    let finishCanvas, finishCtx, finishTex;
-    function buildRectum() {
-      // 24. 직장 가로주름
-      const pTrans = getWallPoint(0.960, Math.PI * 0.14, 0.14, 0.85);
-      addTissueMarker('rectal_folds', '직장', '직장 가로주름', '대변을 임시 저장하며 무게를 지탱하는 가로 주름', '#f0abfc', pTrans.anchor, pTrans.label, 0.96);
-
-      // 25. 항문 괄약근 (도착 게이트)
-      const fAnal = getPathFrame(0.986);
-      const analRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.72, 0.16, 10, 28),
-        new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.65, roughness: 0.4 })
-      );
-      analRing.position.copy(fAnal.pos);
-      analRing.lookAt(fAnal.pos.clone().add(fAnal.tangent));
-      scene.add(analRing);
-      anim.finishRing = analRing;
-
-      const pAnal = getWallPoint(0.978, -Math.PI * 0.22, 0.12, 0.70);
-      addTissueMarker('anal_sphincter', '직장 · 출구', '항문 괄약근', '배출 시기를 조절하는 소화기관의 최종 출구 근육', '#34d399', pAnal.anchor, pAnal.label, 0.90);
-
-      // 도착 3D 안내판
-      const fEnd = getPathFrame(0.992);
-      finishCanvas = document.createElement('canvas');
-      finishCanvas.width = 1024;
-      finishCanvas.height = 512;
-      finishCtx = finishCanvas.getContext('2d');
-      finishTex = new THREE.CanvasTexture(finishCanvas);
-      finishTex.minFilter = THREE.LinearFilter;
-      finishTex.colorSpace = THREE.SRGBColorSpace;
-
-      const board = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.8, 0.9),
-        new THREE.MeshBasicMaterial({ map: finishTex, transparent: true })
-      );
-      board.position.copy(fEnd.pos).addScaledVector(fEnd.up, 0.1);
-      board.lookAt(fEnd.pos.clone().sub(fEnd.tangent));
-      scene.add(board);
-
-      const endLight = new THREE.PointLight('#34d399', 2.4, 18);
-      endLight.position.copy(fEnd.pos).sub(fEnd.tangent.clone().multiplyScalar(2.0));
-      scene.add(endLight);
-      updateFinishBoard3D();
-    }
-
-    function updateFinishBoard3D() {
-      if (!finishCtx) return;
-      const ctx = finishCtx;
-      const w = 1024, h = 512;
-      ctx.clearRect(0, 0, w, h);
-
-      ctx.fillStyle = 'rgba(8, 26, 22, 0.92)';
-      roundRect(ctx, 16, 16, w - 32, h - 32, 36);
-      ctx.fill();
-      ctx.strokeStyle = '#34d399';
-      ctx.lineWidth = 7;
-      ctx.stroke();
-
-      ctx.fillStyle = '#6ee7b7';
-      ctx.font = '900 48px "Noto Sans KR", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('🎉 소화기관 9.00m 탐험 완료!', w / 2, 120);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 34px "Noto Sans KR", sans-serif';
-      ctx.fillText(`총 걸어온 거리: ${totalWalkedMeters.toFixed(2)} m   |   경과 시간: ${formatTime(elapsedSeconds)}`, w / 2, 220);
-
-      ctx.fillStyle = '#7dd3fc';
-      ctx.font = '900 40px "Noto Sans KR", sans-serif';
-      ctx.fillText(`관찰 조직: ${observedTissueIds.size} / ${tissueMarkers.length} 개`, w / 2, 315);
-
-      ctx.fillStyle = '#fde047';
-      ctx.font = '700 28px "Noto Sans KR", sans-serif';
-      ctx.fillText('트리거 또는 A 버튼을 눌러 처음부터 다시 탐험', w / 2, 425);
-
-      finishTex.needsUpdate = true;
-    }
-
-    buildOralCavity();
-    buildPharynxAndEsophagus();
-    buildStomachCavern();
-    buildSmallIntestine();
-    buildLargeIntestine();
-    buildRectum();
-
-    /* =========================================================================
-       9. 상시 표시 VR 3D HUD 패널 (좌측 상단 주변 시야, 중앙 시야 방해 없음)
-       ========================================================================= */
-    const vrHudCanvas = document.createElement('canvas');
-    vrHudCanvas.width = 960;
-    vrHudCanvas.height = 420;
-    const vrHudCtx = vrHudCanvas.getContext('2d');
-    const vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
-    vrHudTex.minFilter = THREE.LinearFilter;
-    vrHudTex.colorSpace = THREE.SRGBColorSpace;
-
-    const vrHudMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.58, 0.255),
-      new THREE.MeshBasicMaterial({ map: vrHudTex, transparent: true, depthTest: false, depthWrite: false })
-    );
-    vrHudMesh.renderOrder = 999;
-    vrHudMesh.position.set(-0.27, 0.22, -1.12);
-    vrHudMesh.rotation.set(0.08, 0.16, 0);
-    vrHudMesh.visible = false;
-    camera.add(vrHudMesh);
-
-    function formatTime(sec) {
-      const total = Math.floor(sec);
-      return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-    }
-
-    let lastHudUpdate = 0;
-    function updateAllHUDs(force = false) {
-      const now = performance.now();
-      if (!force && now - lastHudUpdate < 100) return;
-      lastHudUpdate = now;
-
-      const zone = getZoneByU(currentU);
-      const anatM = uToAnatomicalMeters(currentU);
-      const pct = Math.min(100, Math.round((anatM / 9.0) * 100));
-      const timeStr = formatTime(elapsedSeconds);
-      const totalTissues = tissueMarkers.length;
-      const obsCount = observedTissueIds.size;
-      const preset = SPEED_PRESETS[speedIndex];
-      const speedLabel = `속도: ${preset.short}`;
-      const speedFullLabel = preset.label;
-
-      const nearbyStr = activeNearbyTissue
-        ? `${activeNearbyTissue.title} — ${activeNearbyTissue.role}`
-        : '주변을 둘러보며 입체 구조와 조직 표지판을 관찰해 보세요';
-
-      // 2D HTML HUD 갱신
-      document.getElementById('hud-zone-step').textContent = `${zone.step} / 7`;
-      document.getElementById('hud-organ-name').textContent = zone.name;
-      document.getElementById('hud-organ-range').textContent = zone.range;
-      document.getElementById('hud-organ-fact').textContent = zone.fact;
-      document.getElementById('hud-nearby-text').textContent = nearbyStr;
-      document.getElementById('hud-pos-m').textContent = `${anatM.toFixed(2)} m`;
-      document.getElementById('hud-pct').textContent = `${pct}%`;
-      document.getElementById('hud-progress-bar').style.width = `${pct}%`;
-      document.getElementById('hud-walked').textContent = `${totalWalkedMeters.toFixed(2)} m`;
-      document.getElementById('hud-time').textContent = timeStr;
-      document.getElementById('hud-observed').textContent = `${obsCount} / ${totalTissues}`;
-      document.getElementById('hud-speed-label').textContent = speedLabel;
-
-      document.querySelectorAll('#speed-selector .speed-pill').forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.speedIdx) === speedIndex);
-      });
-
-      document.querySelectorAll('#organ-jump-bar .jump-pill').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.jump === zone.id);
-      });
-
-      // VR 3D HUD 갱신
-      if (vrHudMesh.visible || force) {
-        const ctx = vrHudCtx;
-        const w = 960, h = 420;
-        ctx.clearRect(0, 0, w, h);
-
-        ctx.fillStyle = 'rgba(14, 14, 24, 0.86)';
-        roundRect(ctx, 8, 8, w - 16, h - 16, 28);
+        ctx.fillStyle = 'rgba(14, 15, 26, 0.90)';
+        roundRect(ctx, 8, 8, 704, 168, 42);
         ctx.fill();
-        ctx.strokeStyle = zone.accentHex;
+
+        ctx.strokeStyle = accentHex;
         ctx.lineWidth = 5;
         ctx.stroke();
 
-        // 기관명 & 속도 배지
-        ctx.fillStyle = zone.accentHex;
-        ctx.font = '900 36px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(zone.name, 34, 60);
-
-        ctx.fillStyle = speedMultiplier <= 0.5 ? 'rgba(16,185,129,0.34)' : (speedMultiplier >= 3 ? 'rgba(244,63,94,0.34)' : 'rgba(14,165,233,0.34)');
-        roundRect(ctx, w - 246, 22, 212, 44, 14);
+        ctx.fillStyle = accentHex;
+        roundRect(ctx, 28, 36, 10, 112, 5);
         ctx.fill();
+
+        ctx.fillStyle = accentHex;
+        ctx.font = '700 22px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(organTag, 54, 54, 630);
+
         ctx.fillStyle = '#ffffff';
-        ctx.font = '800 23px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`⚡ ${speedLabel} (${speedFullLabel.split(' ')[1]})`, w - 140, 52);
+        ctx.font = '900 34px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.fillText(title, 54, 100, 630);
 
-        // 1줄 과학 설명
-        ctx.fillStyle = '#e2e8f0';
-        ctx.font = '500 23px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(zone.fact, 34, 102, w - 68);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 22px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.fillText(role, 54, 146, 630);
 
-        // 진행 바
-        ctx.fillStyle = '#1e293b';
-        roundRect(ctx, 34, 126, w - 68, 20, 10);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.minFilter = THREE.LinearFilter;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function addTissueMarker(id, accentHex, anchorPos, labelPos, scale) {
+        const sc = scale || 1.0;
+        const lang = getDisplayLang();
+        const entry = TISSUE_I18N[id][lang];
+
+        const g = new THREE.Group();
+
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.068 * sc, 10, 10),
+          new THREE.MeshBasicMaterial({ color: accentHex })
+        );
+        dot.position.copy(anchorPos);
+        g.add(dot);
+
+        const lineGeo = new THREE.BufferGeometry().setFromPoints([anchorPos.clone(), labelPos.clone()]);
+        const lineMat = new THREE.LineBasicMaterial({ color: accentHex, transparent: true, opacity: 0.72 });
+        g.add(new THREE.Line(lineGeo, lineMat));
+
+        const tex = createPillLabelTexture(entry.tag, entry.title, entry.role, accentHex);
+        const spriteMat = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          opacity: 0.96,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.copy(labelPos);
+        sprite.scale.set(1.48 * sc, 0.38 * sc, 1);
+        sprite.renderOrder = 60;
+        g.add(sprite);
+
+        tissueLabelsGroup.add(g);
+        tissueMarkers.push({
+          id: id,
+          accentHex: accentHex,
+          anchorPos: anchorPos.clone(),
+          group: g,
+          sprite: sprite,
+          spriteMat: spriteMat,
+          lineMat: lineMat,
+          baseW: 1.48 * sc,
+          baseH: 0.38 * sc,
+          baseScale: sc
+        });
+      }
+
+      function refreshAllTissueSignsForLanguage() {
+        const lang = getDisplayLang();
+        for (let i = 0; i < tissueMarkers.length; i++) {
+          const m = tissueMarkers[i];
+          const entry = TISSUE_I18N[m.id][lang];
+          const oldMap = m.spriteMat.map;
+          m.spriteMat.map = createPillLabelTexture(entry.tag, entry.title, entry.role, m.accentHex);
+          m.spriteMat.needsUpdate = true;
+          if (oldMap) oldMap.dispose();
+        }
+      }
+
+      function getWallPoint(u, angle, inwardPull, labelPull) {
+        const f = getPathFrame(u);
+        const cs = getCrossSectionOffset(u, angle);
+        const wallVec = new THREE.Vector3().addScaledVector(f.right, cs.x).addScaledVector(f.up, cs.y);
+        const dist = wallVec.length();
+        const dir = wallVec.clone().normalize();
+        const anchor = f.pos.clone().addScaledVector(dir, Math.max(0.14, dist - (inwardPull || 0.05)));
+        const label = f.pos.clone().addScaledVector(dir, Math.max(0.12, dist - (labelPull || 0.55)));
+        return { f, dir, anchor, label };
+      }
+
+      /* =========================================================================
+         9. 7개 기관 3D 해부학 조형물 & 25개 조직 마커 배치 (r128 호환 지오메트리)
+         ========================================================================= */
+      const anim = {
+        epiglottis: null,
+        peristalsisRings: [],
+        pylorusRing: null,
+        gastricPool: null,
+        gastricPoolBaseY: 0,
+        gastricBubbles: null,
+        gastricBubbleData: [],
+        chymeSpheres: [],
+        bileParticles: null,
+        bileData: [],
+        microbesMesh: null,
+        microbeData: [],
+        waterParticles: null,
+        waterData: [],
+        finishRing: null
+      };
+
+      // --- [1] 구강 (1~4) ---
+      function buildOralCavity() {
+        const toothGeo = new THREE.BoxGeometry(0.24, 0.30, 0.18);
+        const toothMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.3, metalness: 0.05 });
+        const teethMesh = new THREE.InstancedMesh(toothGeo, toothMat, 22);
+        const dObj = new THREE.Object3D();
+        const fT = getPathFrame(0.010);
+        let idx = 0;
+        for (let i = -5; i <= 5; i++) {
+          const ang = (i / 5.5) * (Math.PI * 0.44);
+          const rx = Math.sin(ang) * 1.42;
+          const rz = (1 - Math.cos(ang)) * 1.35;
+
+          dObj.position.copy(fT.pos).addScaledVector(fT.right, rx).addScaledVector(fT.up, 1.02).addScaledVector(fT.tangent, rz);
+          dObj.rotation.set(0, -ang, 0);
+          dObj.updateMatrix();
+          teethMesh.setMatrixAt(idx++, dObj.matrix);
+
+          dObj.position.copy(fT.pos).addScaledVector(fT.right, rx).addScaledVector(fT.up, -0.72).addScaledVector(fT.tangent, rz);
+          dObj.updateMatrix();
+          teethMesh.setMatrixAt(idx++, dObj.matrix);
+        }
+        teethMesh.instanceMatrix.needsUpdate = true;
+        scene.add(teethMesh);
+
+        const pTeeth = getWallPoint(0.011, Math.PI * 0.28, 0.18, 0.66);
+        addTissueMarker('teeth', '#f1f5f9', pTeeth.anchor, pTeeth.label, 0.85);
+
+        // 혀 (r128 호환 타원형 구)
+        const fTongue = getPathFrame(0.022);
+        const tongue = new THREE.Mesh(
+          new THREE.SphereGeometry(1.15, 20, 14),
+          new THREE.MeshStandardMaterial({ color: '#a8475b', roughness: 0.68 })
+        );
+        tongue.position.copy(fTongue.pos).addScaledVector(fTongue.up, -1.08);
+        tongue.scale.set(1.15, 0.36, 2.75);
+        scene.add(tongue);
+
+        const budGeo = new THREE.SphereGeometry(0.052, 8, 8);
+        const budMat = new THREE.MeshStandardMaterial({ color: '#e5a3b0', roughness: 0.55 });
+        const buds = new THREE.InstancedMesh(budGeo, budMat, 18);
+        for (let i = 0; i < 18; i++) {
+          dObj.position.copy(fTongue.pos)
+            .addScaledVector(fTongue.right, (Math.random() - 0.5) * 1.35)
+            .addScaledVector(fTongue.up, -0.72)
+            .addScaledVector(fTongue.tangent, (Math.random() - 0.5) * 3.4);
+          dObj.rotation.set(0, 0, 0);
+          dObj.updateMatrix();
+          buds.setMatrixAt(i, dObj.matrix);
+        }
+        buds.instanceMatrix.needsUpdate = true;
+        scene.add(buds);
+
+        addTissueMarker(
+          'tongue', '#fda4af',
+          fTongue.pos.clone().addScaledVector(fTongue.up, -0.70),
+          fTongue.pos.clone().addScaledVector(fTongue.up, -0.15).addScaledVector(fTongue.right, -0.32),
+          0.85
+        );
+
+        // 침샘관
+        const pSaliva = getWallPoint(0.029, -0.06, 0.04, 0.58);
+        const duct = new THREE.Mesh(
+          new THREE.TorusGeometry(0.15, 0.045, 8, 16),
+          new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#0369a1', emissiveIntensity: 0.35, roughness: 0.45 })
+        );
+        duct.position.copy(pSaliva.anchor);
+        duct.lookAt(pSaliva.f.pos);
+        scene.add(duct);
+        addTissueMarker('salivary_duct', '#7dd3fc', pSaliva.anchor, pSaliva.label, 0.82);
+
+        // 목젖 (r128 호환 둥근 원통 + 구)
+        const fUvula = getPathFrame(0.038);
+        const uvula = new THREE.Mesh(
+          new THREE.SphereGeometry(0.17, 12, 10),
+          new THREE.MeshStandardMaterial({ color: '#a84459', roughness: 0.6 })
+        );
+        uvula.scale.set(1.0, 2.0, 1.0);
+        uvula.position.copy(fUvula.pos).addScaledVector(fUvula.up, 0.72);
+        scene.add(uvula);
+        addTissueMarker(
+          'uvula', '#f472b6',
+          fUvula.pos.clone().addScaledVector(fUvula.up, 0.56),
+          fUvula.pos.clone().addScaledVector(fUvula.up, 0.14).addScaledVector(fUvula.right, 0.28),
+          0.80
+        );
+      }
+
+      // --- [2] 인두 & [3] 식도 (5~7) ---
+      function buildPharynxAndEsophagus() {
+        const pEpi = getWallPoint(0.060, -Math.PI * 0.5, 0.05, 0.42);
+        const epi = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.34, 0.22, 0.075, 14),
+          new THREE.MeshStandardMaterial({ color: '#c06c84', roughness: 0.6 })
+        );
+        epi.position.copy(pEpi.anchor).addScaledVector(pEpi.f.up, 0.16);
+        epi.rotation.x = 0.5;
+        scene.add(epi);
+        anim.epiglottis = epi;
+        addTissueMarker('epiglottis', '#f0abfc', pEpi.anchor, pEpi.label, 0.76);
+
+        const ringGeo = new THREE.TorusGeometry(0.54, 0.045, 8, 22);
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: '#d47c8e', emissive: '#9f1239', emissiveIntensity: 0.28, transparent: true, opacity: 0.70, roughness: 0.55
+        });
+        for (let i = 0; i < 4; i++) {
+          const m = new THREE.Mesh(ringGeo, ringMat);
+          scene.add(m);
+          anim.peristalsisRings.push({ mesh: m, phase: i / 4 });
+        }
+        const pEso = getWallPoint(0.106, Math.PI * 0.82, 0.03, 0.34);
+        addTissueMarker('eso_peristalsis', '#fda4af', pEso.anchor, pEso.label, 0.64);
+
+        const fLes = getPathFrame(0.143);
+        const lesRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.44, 0.11, 10, 24),
+          new THREE.MeshStandardMaterial({ color: '#8f2d43', roughness: 0.6 })
+        );
+        lesRing.position.copy(fLes.pos);
+        lesRing.lookAt(fLes.pos.clone().add(fLes.tangent));
+        scene.add(lesRing);
+
+        const pLes = getWallPoint(0.138, 0.22, 0.04, 0.30);
+        addTissueMarker('les', '#fb7185', pLes.anchor, pLes.label, 0.64);
+      }
+
+      // --- [4] 위: 거대한 J자형 동굴 (8~13) ---
+      function buildStomachCavern() {
+        const fEarly = getPathFrame(0.184);
+        const fMid = getPathFrame(0.228);
+        const fLate = getPathFrame(0.276);
+
+        // 차분하고 따뜻한 위 동굴 내부 조명
+        const cavLight1 = new THREE.PointLight('#f2b8c6', 1.15, 42);
+        cavLight1.position.copy(fEarly.pos).add(new THREE.Vector3(-1.4, 5.8, 0));
+        scene.add(cavLight1);
+
+        const cavLight2 = new THREE.PointLight('#ebb0be', 1.25, 46);
+        cavLight2.position.copy(fMid.pos).add(new THREE.Vector3(-1.8, 5.2, 0));
+        scene.add(cavLight2);
+
+        const cavLight3 = new THREE.PointLight('#f0beca', 1.05, 38);
+        cavLight3.position.copy(fLate.pos).add(new THREE.Vector3(0.4, 3.0, 0));
+        scene.add(cavLight3);
+
+        const poolBounce = new THREE.PointLight('#6a853c', 0.85, 30);
+        poolBounce.position.copy(fMid.pos).add(new THREE.Vector3(-1.2, -2.8, 0));
+        scene.add(poolBounce);
+
+        // 반투명 올리브-앰버 위액 웅덩이 (#3c4f24)
+        const poolGeo = new THREE.PlaneGeometry(17.5, 29.0, 22, 34);
+        poolGeo.rotateX(-Math.PI / 2);
+        const poolMat = new THREE.MeshStandardMaterial({
+          color: '#3c4f24',
+          emissive: '#1e2911',
+          emissiveIntensity: 0.32,
+          transparent: true,
+          opacity: 0.72,
+          roughness: 0.22,
+          metalness: 0.08,
+          side: THREE.DoubleSide
+        });
+        const poolMesh = new THREE.Mesh(poolGeo, poolMat);
+        anim.gastricPoolBaseY = fMid.pos.y - 3.7;
+        poolMesh.position.set(fMid.pos.x - 1.1, anim.gastricPoolBaseY, fMid.pos.z + 1.4);
+        poolMesh.rotation.y = Math.atan2(-fMid.tangent.x, -fMid.tangent.z);
+        scene.add(poolMesh);
+        anim.gastricPool = poolMesh;
+
+        // 위액 기포
+        const bubbleCount = 68;
+        const bubbleMesh = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.15, 8, 8),
+          new THREE.MeshStandardMaterial({
+            color: '#9db86b', emissive: '#4b6324', emissiveIntensity: 0.35, transparent: true, opacity: 0.65, roughness: 0.25
+          }),
+          bubbleCount
+        );
+        for (let i = 0; i < bubbleCount; i++) {
+          const u = 0.168 + Math.random() * 0.115;
+          const f = getPathFrame(u);
+          anim.gastricBubbleData.push({
+            basePos: new THREE.Vector3(
+              f.pos.x - 1.1 + (Math.random() - 0.5) * 9.0,
+              anim.gastricPoolBaseY - 0.25,
+              f.pos.z + (Math.random() - 0.5) * 3.0
+            ),
+            speed: 0.65 + Math.random() * 0.9,
+            phase: Math.random() * 4.0,
+            maxLift: 2.8 + Math.random() * 2.4,
+            scale: 0.55 + Math.random() * 1.1
+          });
+        }
+        scene.add(bubbleMesh);
+        anim.gastricBubbles = bubbleMesh;
+
+        // 음식물 덩어리(미즙)
+        const chymeMat1 = new THREE.MeshStandardMaterial({ color: '#a87c3e', roughness: 0.68 });
+        const chymeMat2 = new THREE.MeshStandardMaterial({ color: '#946630', roughness: 0.68 });
+        const chymeGeo = new THREE.SphereGeometry(0.62, 16, 12);
+        for (let i = 0; i < 10; i++) {
+          const u = 0.178 + (i / 10) * 0.10;
+          const f = getPathFrame(u);
+          const m = new THREE.Mesh(chymeGeo, i % 2 === 0 ? chymeMat1 : chymeMat2);
+          const sc = 0.65 + (i % 3) * 0.22;
+          m.scale.set(sc * 1.18, sc * 0.76, sc);
+          const bx = f.pos.x - 1.3 + (Math.random() - 0.5) * 7.2;
+          const bz = f.pos.z + (Math.random() - 0.5) * 2.6;
+          m.position.set(bx, anim.gastricPoolBaseY + 0.1, bz);
+          scene.add(m);
+          anim.chymeSpheres.push({ mesh: m, baseX: bx, phase: i * 0.9, rotSpeed: 0.26 + (i % 4) * 0.07 });
+        }
+
+        // 위샘 & 위 점액층
+        const pGland = getWallPoint(0.242, 0.14, 0.24, 3.1);
+        const glandRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.58, 0.16, 10, 20),
+          new THREE.MeshStandardMaterial({ color: '#84a94c', emissive: '#3f591c', emissiveIntensity: 0.35, roughness: 0.48 })
+        );
+        glandRing.position.copy(pGland.anchor);
+        glandRing.lookAt(pGland.f.pos);
+        scene.add(glandRing);
+
+        const pMucus = getWallPoint(0.264, -0.14, 0.18, 2.9);
+        const mucusLayer = new THREE.Mesh(
+          new THREE.SphereGeometry(2.2, 18, 12),
+          new THREE.MeshStandardMaterial({
+            color: '#d9c478', emissive: '#6e5c1f', emissiveIntensity: 0.18,
+            transparent: true, opacity: 0.32, roughness: 0.25
+          })
+        );
+        mucusLayer.scale.set(1.25, 0.24, 1.4);
+        mucusLayer.position.copy(pMucus.anchor);
+        mucusLayer.lookAt(pMucus.f.pos);
+        scene.add(mucusLayer);
+
+        // 유문 괄약근
+        const fPyl = getPathFrame(0.312);
+        const pylRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.66, 0.16, 10, 24),
+          new THREE.MeshStandardMaterial({ color: '#7d283b', roughness: 0.6 })
+        );
+        pylRing.position.copy(fPyl.pos);
+        pylRing.lookAt(fPyl.pos.clone().add(fPyl.tangent));
+        scene.add(pylRing);
+        anim.pylorusRing = pylRing;
+
+        // 위 내부 6개 표지판 (8~13)
+        const pFundus = getWallPoint(0.182, Math.PI * 0.55, 0.38, 4.0);
+        addTissueMarker('fundus', '#fde047', pFundus.anchor, pFundus.label, 1.75);
+
+        const pRugae = getWallPoint(0.214, Math.PI * 0.80, 0.35, 3.6);
+        addTissueMarker('rugae', '#fda4af', pRugae.anchor, pRugae.label, 1.75);
+
+        addTissueMarker('gastric_gland', '#bef264', pGland.anchor, pGland.label, 1.65);
+        addTissueMarker('mucus_layer', '#fef08a', pMucus.anchor, pMucus.label, 1.65);
+
+        const poolAnchor = new THREE.Vector3(fMid.pos.x - 0.9, anim.gastricPoolBaseY + 0.15, fMid.pos.z);
+        const poolLabel = new THREE.Vector3(fMid.pos.x - 0.5, anim.gastricPoolBaseY + 2.4, fMid.pos.z);
+        addTissueMarker('gastric_pool', '#d9f99d', poolAnchor, poolLabel, 1.75);
+
+        const pPyl = getWallPoint(0.304, -Math.PI * 0.62, 0.14, 1.0);
+        addTissueMarker('pyloric_sphincter', '#fbbf24', pPyl.anchor, pPyl.label, 1.0);
+      }
+
+      // --- [5] 소장 (14~18) ---
+      function buildSmallIntestine() {
+        const pPap = getWallPoint(0.336, 0.12, 0.04, 0.46);
+        const papilla = new THREE.Mesh(
+          new THREE.ConeGeometry(0.18, 0.25, 12),
+          new THREE.MeshStandardMaterial({ color: '#789e3c', emissive: '#364d16', emissiveIntensity: 0.35, roughness: 0.55 })
+        );
+        papilla.position.copy(pPap.anchor);
+        papilla.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pPap.dir.clone().negate());
+        scene.add(papilla);
+
+        const bileCount = 36;
+        const bileMesh = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.045, 6, 6),
+          new THREE.MeshBasicMaterial({ color: '#9bc44d' }),
+          bileCount
+        );
+        for (let i = 0; i < bileCount; i++) {
+          anim.bileData.push({
+            origin: pPap.anchor.clone(),
+            dir: pPap.dir.clone().negate(),
+            tangent: pPap.f.tangent.clone(),
+            sx: (Math.random() - 0.5) * 0.6,
+            sy: (Math.random() - 0.5) * 0.6,
+            speed: 0.5 + Math.random() * 0.65,
+            phase: Math.random() * 1.8
+          });
+        }
+        scene.add(bileMesh);
+        anim.bileParticles = bileMesh;
+        addTissueMarker('duodenal_papilla', '#a3e635', pPap.anchor, pPap.label, 0.76);
+
+        const pCirc = getWallPoint(0.415, Math.PI * 0.78, 0.05, 0.44);
+        addTissueMarker('circular_folds', '#fdba74', pCirc.anchor, pCirc.label, 0.74);
+
+        // 융털(Villi) — r128 호환 CylinderGeometry InstancedMesh (720개)
+        const villiCount = 720;
+        const villusGeo = new THREE.CylinderGeometry(0.022, 0.038, 0.20, 6);
+        villusGeo.translate(0, 0.10, 0);
+        const villusMat = new THREE.MeshStandardMaterial({ color: '#b57462', roughness: 0.68 });
+        const villiMesh = new THREE.InstancedMesh(villusGeo, villusMat, villiCount);
+        const dObj = new THREE.Object3D();
+        const upVec = new THREE.Vector3(0, 1, 0);
+
+        for (let i = 0; i < villiCount; i++) {
+          const u = 0.360 + (i / villiCount) * 0.390;
+          const ang = (i * 2.39996) % (Math.PI * 2);
+          const pv = getWallPoint(u, ang, 0.02, 0.3);
+          dObj.position.copy(pv.anchor);
+          dObj.quaternion.setFromUnitVectors(upVec, pv.dir.clone().negate());
+          const s = 0.85 + (i % 4) * 0.08;
+          dObj.scale.set(s, s, s);
+          dObj.updateMatrix();
+          villiMesh.setMatrixAt(i, dObj.matrix);
+        }
+        villiMesh.instanceMatrix.needsUpdate = true;
+        scene.add(villiMesh);
+
+        const pVilli = getWallPoint(0.485, 0.25, 0.04, 0.44);
+        addTissueMarker('villi', '#fb923c', pVilli.anchor, pVilli.label, 0.74);
+
+        // 모세혈관과 암죽관 (확대 단면 모형, r128 호환)
+        const pCap = getWallPoint(0.565, -0.22, 0.02, 0.44);
+        const giantVillus = new THREE.Group();
+        giantVillus.position.copy(pCap.anchor);
+        giantVillus.quaternion.setFromUnitVectors(upVec, pCap.dir.clone().negate());
+
+        const shell = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.18, 0.42, 14),
+          new THREE.MeshStandardMaterial({ color: '#e6b89c', transparent: true, opacity: 0.30, depthWrite: false, roughness: 0.45 })
+        );
+        shell.position.y = 0.24;
+        giantVillus.add(shell);
+
+        const lacteal = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.038, 0.042, 0.34, 8),
+          new THREE.MeshStandardMaterial({ color: '#eab308', emissive: '#854d0e', emissiveIntensity: 0.45 })
+        );
+        lacteal.position.y = 0.22;
+        giantVillus.add(lacteal);
+
+        const capPts = [];
+        for (let k = 0; k <= 12; k++) {
+          const a = k * 0.85;
+          capPts.push(new THREE.Vector3(Math.cos(a) * 0.11, 0.06 + (k / 12) * 0.36, Math.sin(a) * 0.11));
+        }
+        giantVillus.add(new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(capPts), 20, 0.02, 6, false),
+          new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#991b1b', emissiveIntensity: 0.45 })
+        ));
+        scene.add(giantVillus);
+
+        addTissueMarker(
+          'capillary_lacteal', '#f87171',
+          pCap.anchor.clone().addScaledVector(pCap.dir, -0.25), pCap.label, 0.74
+        );
+
+        // 파이어판
+        const pPeyer = getWallPoint(0.680, Math.PI * 0.72, 0.02, 0.40);
+        const peyerMat = new THREE.MeshStandardMaterial({ color: '#c4a8d9', emissive: '#581c87', emissiveIntensity: 0.25, roughness: 0.55 });
+        for (let i = 0; i < 8; i++) {
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), peyerMat);
+          const pp = getWallPoint(0.678 + Math.floor(i / 3) * 0.003, Math.PI * 0.66 + (i % 3) * 0.16, 0.02, 0.3);
+          dome.position.copy(pp.anchor);
+          scene.add(dome);
+        }
+        addTissueMarker('peyers_patch', '#d8b4fe', pPeyer.anchor, pPeyer.label, 0.72);
+      }
+
+      // --- [6] 대장 (19~23) ---
+      function buildLargeIntestine() {
+        const fIcv = getPathFrame(0.773);
+        const icvRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.50, 0.11, 10, 22),
+          new THREE.MeshStandardMaterial({ color: '#864896', roughness: 0.55 })
+        );
+        icvRing.position.copy(fIcv.pos);
+        icvRing.lookAt(fIcv.pos.clone().add(fIcv.tangent));
+        scene.add(icvRing);
+
+        const pIcv = getWallPoint(0.768, -0.24, 0.04, 0.38);
+        addTissueMarker('ileocecal_valve', '#c084fc', pIcv.anchor, pIcv.label, 0.72);
+
+        const pCecum = getWallPoint(0.796, -Math.PI * 0.35, 0.08, 1.2);
+        const appendixRim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.42, 0.13, 10, 20),
+          new THREE.MeshStandardMaterial({ color: '#78425e', roughness: 0.65 })
+        );
+        appendixRim.position.copy(pCecum.anchor);
+        appendixRim.lookAt(pCecum.f.pos);
+        scene.add(appendixRim);
+
+        const appendixHole = new THREE.Mesh(
+          new THREE.CircleGeometry(0.35, 16),
+          new THREE.MeshBasicMaterial({ color: '#12070b', side: THREE.DoubleSide })
+        );
+        appendixHole.position.copy(pCecum.anchor).addScaledVector(pCecum.dir, 0.04);
+        appendixHole.lookAt(pCecum.f.pos);
+        scene.add(appendixHole);
+        addTissueMarker('cecum_appendix', '#e879f9', pCecum.anchor, pCecum.label, 1.15);
+
+        const pHaustra = getWallPoint(0.842, Math.PI * 0.32, 0.10, 1.2);
+        addTissueMarker('haustra', '#93c5fd', pHaustra.anchor, pHaustra.label, 1.15);
+
+        // 장내 미생물 군집 (r128 호환 CylinderGeometry 90개)
+        const microbeCount = 90;
+        const microbesMesh = new THREE.InstancedMesh(
+          new THREE.CylinderGeometry(0.052, 0.052, 0.18, 8),
+          new THREE.MeshStandardMaterial({ color: '#4ea86d', emissive: '#14532d', emissiveIntensity: 0.32, roughness: 0.45 }),
+          microbeCount
+        );
+        for (let i = 0; i < microbeCount; i++) {
+          const u = 0.865 + Math.random() * 0.052;
+          const ang = Math.random() * Math.PI * 2;
+          const pm = getWallPoint(u, ang, 0.22 + Math.random() * 0.35, 0.5);
+          anim.microbeData.push({
+            basePos: pm.anchor.clone(),
+            phase: Math.random() * Math.PI * 2,
+            rot: new THREE.Vector3(Math.random() * 3, Math.random() * 3, Math.random() * 3)
+          });
+        }
+        scene.add(microbesMesh);
+        anim.microbesMesh = microbesMesh;
+
+        const pMic = getWallPoint(0.884, Math.PI * 0.82, 0.24, 1.15);
+        addTissueMarker('microbiome', '#4ade80', pMic.anchor, pMic.label, 1.1);
+
+        // 수분 흡수 점막 입자
+        const waterCount = 60;
+        const waterMesh = new THREE.InstancedMesh(
+          new THREE.SphereGeometry(0.072, 8, 8),
+          new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+          waterCount
+        );
+        for (let i = 0; i < waterCount; i++) {
+          const u = 0.895 + Math.random() * 0.04;
+          const f = getPathFrame(u);
+          anim.waterData.push({
+            center: f.pos.clone(), right: f.right.clone(), up: f.up.clone(),
+            angle: Math.random() * Math.PI * 2, speed: 0.42 + Math.random() * 0.5, phase: Math.random() * 2
+          });
+        }
+        scene.add(waterMesh);
+        anim.waterParticles = waterMesh;
+
+        const pWater = getWallPoint(0.916, -0.18, 0.14, 1.1);
+        addTissueMarker('water_absorption', '#38bdf8', pWater.anchor, pWater.label, 1.1);
+      }
+
+      // --- [7] 직장 (24~25) ---
+      let finishCanvas, finishCtx, finishTex;
+      function buildRectum() {
+        const pTrans = getWallPoint(0.960, Math.PI * 0.14, 0.14, 0.85);
+        addTissueMarker('rectal_folds', '#f0abfc', pTrans.anchor, pTrans.label, 0.96);
+
+        const fAnal = getPathFrame(0.986);
+        const analRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.72, 0.16, 10, 28),
+          new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#065f46', emissiveIntensity: 0.55, roughness: 0.45 })
+        );
+        analRing.position.copy(fAnal.pos);
+        analRing.lookAt(fAnal.pos.clone().add(fAnal.tangent));
+        scene.add(analRing);
+        anim.finishRing = analRing;
+
+        const pAnal = getWallPoint(0.978, -Math.PI * 0.22, 0.12, 0.70);
+        addTissueMarker('anal_sphincter', '#34d399', pAnal.anchor, pAnal.label, 0.90);
+
+        // 도착 3D 안내판
+        const fEnd = getPathFrame(0.992);
+        finishCanvas = document.createElement('canvas');
+        finishCanvas.width = 1024;
+        finishCanvas.height = 512;
+        finishCtx = finishCanvas.getContext('2d');
+        finishTex = new THREE.CanvasTexture(finishCanvas);
+        finishTex.minFilter = THREE.LinearFilter;
+        finishTex.encoding = THREE.sRGBEncoding;
+
+        const board = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.8, 0.9),
+          new THREE.MeshBasicMaterial({ map: finishTex, transparent: true })
+        );
+        board.position.copy(fEnd.pos).addScaledVector(fEnd.up, 0.1);
+        board.lookAt(fEnd.pos.clone().sub(fEnd.tangent));
+        scene.add(board);
+
+        const endLight = new THREE.PointLight('#34d399', 1.4, 16);
+        endLight.position.copy(fEnd.pos).sub(fEnd.tangent.clone().multiplyScalar(2.0));
+        scene.add(endLight);
+        updateFinishBoard3D();
+      }
+
+      function updateFinishBoard3D() {
+        if (!finishCtx) return;
+        const lang = getDisplayLang();
+        const ui = UI_TEXT[lang];
+        const ctx = finishCtx;
+        const w = 1024, h = 512;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = 'rgba(8, 24, 20, 0.92)';
+        roundRect(ctx, 16, 16, w - 32, h - 32, 36);
         ctx.fill();
-        const barW = Math.max(18, (w - 68) * (anatM / 9.0));
-        const grad = ctx.createLinearGradient(34, 0, w - 34, 0);
-        grad.addColorStop(0, '#fb7185');
-        grad.addColorStop(0.5, '#fcd34d');
-        grad.addColorStop(1, '#34d399');
-        ctx.fillStyle = grad;
-        roundRect(ctx, 34, 126, barW, 20, 10);
-        ctx.fill();
-
-        // 소화관 위치 / 걸어온 거리 / 시간 / 관찰 조직
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = '800 26px "Noto Sans KR", sans-serif';
-        ctx.fillText(`위치 ${anatM.toFixed(2)}m / 9.00m (${pct}%)`, 34, 190);
-
-        ctx.fillStyle = '#6ee7b7';
-        ctx.textAlign = 'right';
-        ctx.fillText(`걸어온 거리 ${totalWalkedMeters.toFixed(2)}m · ${timeStr}`, w - 34, 190);
-
-        // 근접 조직 스포트라이트
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-        roundRect(ctx, 34, 214, w - 68, 72, 16);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 7;
         ctx.stroke();
 
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = '800 22px "Noto Sans KR", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(`근접 조직 (관찰 ${obsCount}/${totalTissues})`, 52, 244);
+        ctx.fillStyle = '#6ee7b7';
+        ctx.font = '900 44px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`🎉 ${ui.finishTitle}`, w / 2, 120, w - 80);
 
         ctx.fillStyle = '#ffffff';
-        ctx.font = '700 23px "Noto Sans KR", sans-serif';
-        ctx.fillText(nearbyStr, 52, 275, w - 104);
+        ctx.font = '700 32px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.fillText(`${ui.walked}: ${totalWalkedMeters.toFixed(2)} m   |   ${ui.time}: ${formatTime(elapsedSeconds)}`, w / 2, 225, w - 80);
 
-        // 하단 조작 안내
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
-        ctx.font = '500 21px "Noto Sans KR", sans-serif';
-        const hint = isFinished
-          ? '🎉 완주! 트리거/A: 처음부터 다시 탐험 · B/Y: 표지판 토글'
-          : `조이스틱 ↑↓ 이동 · ←→ 회전 · 그립/X 속도(0.2x~3x) · 트리거/A 조명 · B/Y 표지판(${labelsVisible ? 'ON' : 'OFF'})`;
-        ctx.fillText(hint, 34, 368);
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = '900 38px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.fillText(`${ui.observed}: ${observedTissueIds.size} / ${tissueMarkers.length}`, w / 2, 320, w - 80);
 
-        vrHudTex.needsUpdate = true;
+        ctx.fillStyle = '#fde047';
+        ctx.font = '700 26px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+        ctx.fillText(ui.vrFinishHint, w / 2, 425, w - 80);
+
+        finishTex.needsUpdate = true;
       }
-    }
 
-    /* =========================================================================
-       10. 카메라 경로 이동, 토글, 바로가기, WebXR 세션
-       ========================================================================= */
-    function setCameraAlongPath(u, dt, isMoving) {
-      const pos = curve.getPointAt(u);
-      const tangent = curve.getTangentAt(u);
-      const targetYaw = Math.atan2(-tangent.x, -tangent.z);
+      buildOralCavity();
+      buildPharynxAndEsophagus();
+      buildStomachCavern();
+      buildSmallIntestine();
+      buildLargeIntestine();
+      buildRectum();
 
-      let diff = targetYaw - currentRigYaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
+      /* =========================================================================
+         10. 상시 표시 VR 3D HUD 패널 (좌측 상단 주변 시야) & 2D HUD 동기화
+         ========================================================================= */
+      const vrHudCanvas = document.createElement('canvas');
+      vrHudCanvas.width = 960;
+      vrHudCanvas.height = 420;
+      const vrHudCtx = vrHudCanvas.getContext('2d');
+      const vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
+      vrHudTex.minFilter = THREE.LinearFilter;
+      vrHudTex.encoding = THREE.sRGBEncoding;
 
-      if (dt > 0) {
-        currentRigYaw += diff * Math.min(1, dt * (isMoving ? 3.5 : 1.5));
-      } else {
-        currentRigYaw = targetYaw;
+      const vrHudMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.58, 0.255),
+        new THREE.MeshBasicMaterial({ map: vrHudTex, transparent: true, depthTest: false, depthWrite: false })
+      );
+      vrHudMesh.renderOrder = 999;
+      vrHudMesh.position.set(-0.27, 0.22, -1.12);
+      vrHudMesh.rotation.set(0.08, 0.16, 0);
+      vrHudMesh.visible = false;
+      camera.add(vrHudMesh);
+
+      function formatTime(sec) {
+        const total = Math.floor(sec);
+        return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
       }
-      const bobScale = Math.min(1, Math.abs(currentMoveVelocity) * Math.min(1, speedMultiplier));
-      const bobY = isMoving ? Math.sin(walkBobPhase) * 0.024 * bobScale : 0;
-      const vrOffset = renderer.xr.isPresenting ? -1.1 : 0;
-      cameraRig.position.set(pos.x, pos.y + vrOffset + bobY, pos.z);
-      cameraRig.rotation.set(0, currentRigYaw + userYawOffset, 0);
 
-      if (!renderer.xr.isPresenting) {
-    function setSpeedByIndex(idx) {
-      speedIndex = ((idx % SPEED_PRESETS.length) + SPEED_PRESETS.length) % SPEED_PRESETS.length;
-      speedMultiplier = SPEED_PRESETS[speedIndex].value;
-      updateAllHUDs(true);
-    }
+      let lastHudUpdate = 0;
+      function updateAllHUDs(force) {
+        const now = performance.now();
+        if (!force && now - lastHudUpdate < 100) return;
+        lastHudUpdate = now;
 
-    function toggleSpeed() {
-      setSpeedByIndex(speedIndex + 1);
-    }
+        const lang = getDisplayLang();
+        const ui = UI_TEXT[lang];
+        const zone = getZoneByU(currentU);
+        const zi = zone.i18n[lang];
+        const anatM = uToAnatomicalMeters(currentU);
+        const pct = Math.min(100, Math.round((anatM / 9.0) * 100));
+        const timeStr = formatTime(elapsedSeconds);
+        const totalTissues = tissueMarkers.length;
+        const obsCount = observedTissueIds.size;
+        const preset = SPEED_PRESETS[speedIndex];
 
-    function toggleHeadlamp() {
-      headlampBoost = !headlampBoost;
-      headlampPoint.intensity = headlampBoost ? 3.8 : 1.8;
-      headlampSpot.intensity = headlampBoost ? 5.2 : 2.4;
-      document.getElementById('btn-headlamp').textContent = headlampBoost ? '🔦 조명 강함' : '🔦 조명 보통';
-      updateAllHUDs(true);
-    }
+        let nearbyStr = ui.nearbyEmpty;
+        if (activeNearbyTissue) {
+          const ti = TISSUE_I18N[activeNearbyTissue.id][lang];
+          nearbyStr = `${ti.title} — ${ti.role}`;
+        }
 
-    function toggleLabels() {
-      labelsVisible = !labelsVisible;
-      tissueLabelsGroup.visible = labelsVisible;
-      document.getElementById('btn-labels').textContent = labelsVisible ? '🏷️ 표지판 ON' : '🏷️ 표지판 OFF';
-      updateAllHUDs(true);
-    }
+        // 2D HTML HUD 갱신
+        document.getElementById('hud-app-title').innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> ${ui.appTitle}`;
+        document.getElementById('hud-zone-step').textContent = `${zone.step} / 7`;
+        document.getElementById('hud-organ-name').textContent = zi.name;
+        document.getElementById('hud-organ-range').textContent = zi.range;
+        document.getElementById('hud-organ-fact').textContent = zi.fact;
+        document.getElementById('hud-nearby-label').textContent = ui.nearby;
+        document.getElementById('hud-nearby-text').textContent = nearbyStr;
+        document.getElementById('hud-pos-label').textContent = ui.pos;
+        document.getElementById('hud-pos-m').textContent = `${anatM.toFixed(2)} m`;
+        document.getElementById('hud-pct').textContent = `${pct}%`;
+        document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+        document.getElementById('hud-walked-label').textContent = ui.walked;
+        document.getElementById('hud-walked').textContent = `${totalWalkedMeters.toFixed(2)} m`;
+        document.getElementById('hud-time-label').textContent = ui.time;
+        document.getElementById('hud-time').textContent = timeStr;
+        document.getElementById('hud-obs-label').textContent = ui.observed;
+        document.getElementById('hud-observed').textContent = `${obsCount} / ${totalTissues}`;
+        document.getElementById('hud-speed-label').textContent = preset.short;
+        document.getElementById('btn-replay-voice').textContent = ui.replay;
+        document.getElementById('btn-labels').textContent = labelsVisible ? ui.labelsOn : ui.labelsOff;
+        document.getElementById('btn-headlamp').textContent = headlampBoost ? ui.lampHigh : ui.lampNorm;
+        document.getElementById('btn-vr-enter').innerHTML = `<span>${ui.vrEnter}</span>`;
+        document.getElementById('finish-title').textContent = ui.finishTitle;
+        document.getElementById('finish-desc').textContent = ui.finishDesc;
+        document.getElementById('btn-finish-restart').textContent = ui.finishBtn;
 
-    function jumpToZone(zoneId) {
-      const z = ZONES.find((item) => item.id === zoneId);
-      if (!z) return;
-      initAudio();
-      const ratio = zoneId === 'stomach' ? 0.18 : 0.12;
-      currentU = Math.max(0.005, Math.min(0.985, z.uStart + (z.uEnd - z.uStart) * ratio));
-      prevAnatM = uToAnatomicalMeters(currentU);
-      currentMoveVelocity = 0.0;
-      currentTurnVelocity = 0.0;
-      userYawOffset = 0;
-      userPitchOffset = 0;
-      isFinished = false;
-      document.getElementById('finish-banner').classList.add('hidden');
-      setCameraAlongPath(currentU, 0, false);
-      playChime(false);
-      updateAllHUDs(true);
-    }
+        document.querySelectorAll('#speed-selector .speed-pill').forEach((btn) => {
+          btn.classList.toggle('active', Number(btn.dataset.speedIdx) === speedIndex);
+        });
 
-    function restartJourney() {
-      currentU = 0.005;
-      prevAnatM = uToAnatomicalMeters(currentU);
-      totalWalkedMeters = 0.0;
-      elapsedSeconds = 0.0;
-      timerRunning = renderer.xr.isPresenting;
-      isFinished = false;
-      lastZoneId = 'mouth';
-      currentMoveVelocity = 0.0;
-      currentTurnVelocity = 0.0;
-      userYawOffset = 0;
-      userPitchOffset = 0;
-      observedTissueIds.clear();
-      activeNearbyTissue = null;
+        document.querySelectorAll('#lang-selector .lang-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.lang === currentLang);
+        });
 
-      document.getElementById('finish-banner').classList.add('hidden');
-      setCameraAlongPath(currentU, 0, false);
-      updateFinishBoard3D();
-      updateAllHUDs(true);
-      playChime(false);
-    }
+        document.querySelectorAll('#organ-jump-bar .jump-pill').forEach((btn) => {
+          const zItem = ZONES.find((it) => it.id === btn.dataset.jump);
+          if (zItem) btn.textContent = zItem.i18n[lang].short;
+          btn.classList.toggle('active', btn.dataset.jump === zone.id);
+        });
 
-    // WebXR 진입 설정
-    const btnVrEnter = document.getElementById('btn-vr-enter');
-    const vrStatusMsg = document.getElementById('vr-status-msg');
+        // VR 3D HUD 갱신
+        if (vrHudMesh.visible || force) {
+          const ctx = vrHudCtx;
+          const w = 960, h = 420;
+          ctx.clearRect(0, 0, w, h);
 
-    async function checkVRSupport() {
-      if (!('xr' in navigator)) {
-        vrStatusMsg.textContent = 'PC/모바일 체험 모드 (Meta Quest 브라우저에서 VR 진입 가능)';
-        vrStatusMsg.classList.remove('hidden');
-        return;
+          ctx.fillStyle = 'rgba(14, 14, 24, 0.88)';
+          roundRect(ctx, 8, 8, w - 16, h - 16, 28);
+          ctx.fill();
+          ctx.strokeStyle = zone.accentHex;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          ctx.fillStyle = zone.accentHex;
+          ctx.font = '900 34px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(zi.name, 34, 58, 560);
+
+          // 속도 & 언어 배지
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.34)';
+          roundRect(ctx, w - 340, 22, 130, 44, 14);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 22px "Noto Sans KR", "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`⚡ ${preset.short}`, w - 275, 51);
+
+          ctx.fillStyle = currentLang === 'off' ? 'rgba(100,116,139,0.45)' : 'rgba(16,185,129,0.36)';
+          roundRect(ctx, w - 198, 22, 164, 44, 14);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(LANG_META[currentLang].label, w - 116, 51);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '500 22px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(zi.fact, 34, 102, w - 68);
+
+          // 진행 바
+          ctx.fillStyle = '#1e293b';
+          roundRect(ctx, 34, 126, w - 68, 20, 10);
+          ctx.fill();
+          const barW = Math.max(18, (w - 68) * (anatM / 9.0));
+          const grad = ctx.createLinearGradient(34, 0, w - 34, 0);
+          grad.addColorStop(0, '#fb7185');
+          grad.addColorStop(0.5, '#fcd34d');
+          grad.addColorStop(1, '#34d399');
+          ctx.fillStyle = grad;
+          roundRect(ctx, 34, 126, barW, 20, 10);
+          ctx.fill();
+
+          ctx.fillStyle = '#7dd3fc';
+          ctx.font = '800 25px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+          ctx.fillText(`${ui.pos} ${anatM.toFixed(2)}m / 9.00m (${pct}%)`, 34, 188, 500);
+
+          ctx.fillStyle = '#6ee7b7';
+          ctx.textAlign = 'right';
+          ctx.fillText(`${ui.walked} ${totalWalkedMeters.toFixed(2)}m · ${timeStr}`, w - 34, 188, 380);
+
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          roundRect(ctx, 34, 214, w - 68, 76, 16);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#7dd3fc';
+          ctx.font = '800 21px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${ui.nearby} (${ui.observed} ${obsCount}/${totalTissues})`, 52, 244, w - 104);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 22px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+          ctx.fillText(nearbyStr, 52, 276, w - 104);
+
+          ctx.fillStyle = 'rgba(203, 213, 225, 0.85)';
+          ctx.font = '500 20px "Noto Sans KR", "Noto Sans JP", "Noto Sans SC", "Inter", sans-serif';
+          ctx.fillText(isFinished ? ui.vrFinishHint : ui.vrHint, 34, 368, w - 68);
+
+          vrHudTex.needsUpdate = true;
+        }
       }
-      try {
-        const supported = await navigator.xr.isSessionSupported('immersive-vr');
-        if (!supported) {
-          vrStatusMsg.textContent = '현재 기기는 VR 미지원 (키보드·터치·바로가기로 체험 가능)';
+
+      /* =========================================================================
+         11. 카메라 경로 이동, 언어·속도·조명·표지판 토글, 바로가기, WebXR
+         ========================================================================= */
+      function setCameraAlongPath(u, dt, isMoving) {
+        const pos = curve.getPointAt(u);
+        const tangent = curve.getTangentAt(u);
+        const targetYaw = Math.atan2(-tangent.x, -tangent.z);
+
+        let diff = targetYaw - currentRigYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        if (dt > 0) {
+          currentRigYaw += diff * Math.min(1, dt * (isMoving ? 3.5 : 1.5));
+        } else {
+          currentRigYaw = targetYaw;
+        }
+
+        const bobScale = Math.min(1, Math.abs(currentMoveVelocity) * Math.min(1, speedMultiplier));
+        const bobY = isMoving ? Math.sin(walkBobPhase) * 0.022 * bobScale : 0;
+        const vrOffset = renderer.xr.isPresenting ? -1.1 : 0;
+
+        cameraRig.position.set(pos.x, pos.y + vrOffset + bobY, pos.z);
+        cameraRig.rotation.set(0, currentRigYaw + userYawOffset, 0);
+
+        if (!renderer.xr.isPresenting) {
+          camera.rotation.set(userPitchOffset, 0, 0);
+        }
+      }
+
+      function setLanguage(langKey) {
+        if (LANG_ORDER.indexOf(langKey) === -1) return;
+        unlockAudioAndSpeech();
+        currentLang = langKey;
+        if (currentLang === 'off' && 'speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+        }
+        refreshAllTissueSignsForLanguage();
+        updateFinishBoard3D();
+        updateVoiceStatusBadge();
+        updateAllHUDs(true);
+        if (currentLang !== 'off') {
+          speakCurrentContext();
+        }
+      }
+
+      function cycleLanguage() {
+        const idx = LANG_ORDER.indexOf(currentLang);
+        const nextLang = LANG_ORDER[(idx + 1) % LANG_ORDER.length];
+        setLanguage(nextLang);
+      }
+
+      function setSpeedByIndex(idx) {
+        speedIndex = ((idx % SPEED_PRESETS.length) + SPEED_PRESETS.length) % SPEED_PRESETS.length;
+        speedMultiplier = SPEED_PRESETS[speedIndex].value;
+        updateAllHUDs(true);
+      }
+
+      function toggleSpeed() {
+        setSpeedByIndex(speedIndex + 1);
+      }
+
+      function toggleHeadlamp() {
+        headlampBoost = !headlampBoost;
+        headlampPoint.intensity = headlampBoost ? 1.25 : 0.75;
+        headlampSpot.intensity = headlampBoost ? 1.55 : 0.95;
+        updateAllHUDs(true);
+      }
+
+      function toggleLabels() {
+        labelsVisible = !labelsVisible;
+        tissueLabelsGroup.visible = labelsVisible;
+        updateAllHUDs(true);
+      }
+
+      function jumpToZone(zoneId) {
+        const z = ZONES.find((item) => item.id === zoneId);
+        if (!z) return;
+        unlockAudioAndSpeech();
+        const ratio = zoneId === 'stomach' ? 0.18 : 0.12;
+        currentU = Math.max(0.005, Math.min(0.985, z.uStart + (z.uEnd - z.uStart) * ratio));
+        prevAnatM = uToAnatomicalMeters(currentU);
+        currentMoveVelocity = 0.0;
+        currentTurnVelocity = 0.0;
+        userYawOffset = 0;
+        userPitchOffset = 0;
+        isFinished = false;
+        lastSpokenTissueId = null;
+        document.getElementById('finish-banner').classList.add('hidden');
+        setCameraAlongPath(currentU, 0, false);
+        playChime(false);
+        updateAllHUDs(true);
+
+        const zi = z.i18n[getDisplayLang()];
+        if (currentLang !== 'off') speakText(`${zi.name}. ${zi.fact}`);
+      }
+
+      function restartJourney() {
+        unlockAudioAndSpeech();
+        currentU = 0.005;
+        prevAnatM = uToAnatomicalMeters(currentU);
+        totalWalkedMeters = 0.0;
+        elapsedSeconds = 0.0;
+        timerRunning = renderer.xr.isPresenting;
+        isFinished = false;
+        lastZoneId = 'mouth';
+        currentMoveVelocity = 0.0;
+        currentTurnVelocity = 0.0;
+        userYawOffset = 0;
+        userPitchOffset = 0;
+        observedTissueIds.clear();
+        activeNearbyTissue = null;
+        lastSpokenTissueId = null;
+
+        document.getElementById('finish-banner').classList.add('hidden');
+        setCameraAlongPath(currentU, 0, false);
+        updateFinishBoard3D();
+        updateAllHUDs(true);
+        playChime(false);
+      }
+
+      // WebXR 진입 설정
+      const btnVrEnter = document.getElementById('btn-vr-enter');
+      const vrStatusMsg = document.getElementById('vr-status-msg');
+
+      async function checkVRSupport() {
+        if (!('xr' in navigator)) {
+          vrStatusMsg.textContent = 'PC/모바일 체험 모드 (Meta Quest 브라우저에서 VR 진입 가능)';
+          vrStatusMsg.classList.remove('hidden');
+          return;
+        }
+        try {
+          const supported = await navigator.xr.isSessionSupported('immersive-vr');
+          if (!supported) {
+            vrStatusMsg.textContent = '현재 기기는 VR 미지원 (키보드·터치·바로가기로 체험 가능)';
+            vrStatusMsg.classList.remove('hidden');
+          }
+        } catch (e) { /* ignore */ }
+      }
+      checkVRSupport();
+
+      btnVrEnter.addEventListener('click', async () => {
+        unlockAudioAndSpeech();
+        if (!('xr' in navigator)) {
+          vrStatusMsg.textContent = 'WebXR 미지원 브라우저입니다. Meta Quest 브라우저에서 열어주세요.';
+          vrStatusMsg.classList.remove('hidden');
+          return;
+        }
+        try {
+          const session = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'local']
+          });
+          renderer.xr.setSession(session);
+        } catch (err) {
+          vrStatusMsg.textContent = 'VR 세션을 시작할 수 없습니다. Meta Quest 헤드셋에서 접속해 주세요.';
           vrStatusMsg.classList.remove('hidden');
         }
-      } catch (e) { /* ignore */ }
-    }
-    checkVRSupport();
-
-    btnVrEnter.addEventListener('click', async () => {
-      initAudio();
-      if (!('xr' in navigator)) {
-        vrStatusMsg.textContent = 'WebXR 미지원 브라우저입니다. Meta Quest 브라우저에서 열어주세요.';
-        vrStatusMsg.classList.remove('hidden');
-        return;
-      }
-      try {
-        const session = await navigator.xr.requestSession('immersive-vr', {
-          optionalFeatures: ['local-floor', 'local']
-        });
-        renderer.xr.setSession(session);
-      } catch (err) {
-        vrStatusMsg.textContent = 'VR 세션을 시작할 수 없습니다. Meta Quest 헤드셋에서 접속해 주세요.';
-        vrStatusMsg.classList.remove('hidden');
-      }
-    });
-
-    renderer.xr.addEventListener('sessionstart', () => {
-      document.getElementById('ui-overlay').style.display = 'none';
-      vrHudMesh.visible = true;
-      timerRunning = !isFinished;
-      initAudio();
-      updateAllHUDs(true);
-    });
-
-    renderer.xr.addEventListener('sessionend', () => {
-      document.getElementById('ui-overlay').style.display = 'flex';
-      vrHudMesh.visible = false;
-      updateAllHUDs(true);
-    });
-
-    /* =========================================================================
-       11. PC / 모바일 입력 이벤트 바인딩
-       ========================================================================= */
-    window.addEventListener('keydown', (e) => {
-      initAudio();
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = true;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = true;
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
-      if (e.code === 'KeyR') restartJourney();
-      if (e.code === 'KeyF') toggleHeadlamp();
-      if (e.code === 'KeyL') toggleLabels();
-      if (e.code === 'Digit1') setSpeedByIndex(0);
-      if (e.code === 'Digit2') setSpeedByIndex(1);
-      if (e.code === 'Digit3') setSpeedByIndex(2);
-      if (e.code === 'Digit4') setSpeedByIndex(3);
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleSpeed();
-    });
-
-    window.addEventListener('keyup', (e) => {
-      if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = false;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = false;
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
-    });
-
-    renderer.domElement.addEventListener('pointerdown', (e) => {
-      initAudio();
-      isDragging = true;
-      lastPtrX = e.clientX;
-      lastPtrY = e.clientY;
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (!isDragging || renderer.xr.isPresenting) return;
-      const dx = e.clientX - lastPtrX;
-      const dy = e.clientY - lastPtrY;
-      lastPtrX = e.clientX;
-      lastPtrY = e.clientY;
-      userYawOffset -= dx * 0.004;
-      userPitchOffset = THREE.MathUtils.clamp(userPitchOffset - dy * 0.004, -1.35, 1.35);
-    });
-    window.addEventListener('pointerup', () => { isDragging = false; });
-
-    const bindHoldBtn = (id, key) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const onStart = (e) => { e.preventDefault(); initAudio(); touchMove[key] = true; };
-      const onEnd = () => { touchMove[key] = false; };
-      el.addEventListener('pointerdown', onStart);
-      el.addEventListener('pointerup', onEnd);
-      el.addEventListener('pointerleave', onEnd);
-      el.addEventListener('pointercancel', onEnd);
-    };
-    bindHoldBtn('btn-walk-forward', 'forward');
-    bindHoldBtn('btn-walk-back', 'backward');
-    bindHoldBtn('btn-turn-left', 'left');
-    bindHoldBtn('btn-turn-right', 'right');
-
-    document.querySelectorAll('#speed-selector .speed-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        initAudio();
-        setSpeedByIndex(Number(btn.dataset.speedIdx));
       });
-    });
-    document.getElementById('btn-labels').addEventListener('click', () => { initAudio(); toggleLabels(); });
-    document.getElementById('btn-headlamp').addEventListener('click', () => { initAudio(); toggleHeadlamp(); });
-    document.getElementById('btn-restart').addEventListener('click', () => { initAudio(); restartJourney(); });
-    document.getElementById('btn-finish-restart').addEventListener('click', () => { initAudio(); restartJourney(); });
-    document.getElementById('btn-sound').addEventListener('click', () => {
-      initAudio();
-      isSoundOn = !isSoundOn;
-      document.getElementById('btn-sound').textContent = isSoundOn ? '🔊' : '🔇';
-    });
 
-    document.querySelectorAll('#organ-jump-bar .jump-pill').forEach((btn) => {
-      btn.addEventListener('click', () => jumpToZone(btn.dataset.jump));
-    });
+      renderer.xr.addEventListener('sessionstart', () => {
+        document.getElementById('ui-overlay').style.display = 'none';
+        vrHudMesh.visible = true;
+        timerRunning = !isFinished;
+        unlockAudioAndSpeech();
+        updateAllHUDs(true);
+      });
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+      renderer.xr.addEventListener('sessionend', () => {
+        document.getElementById('ui-overlay').style.display = 'flex';
+        vrHudMesh.visible = false;
+        updateAllHUDs(true);
+      });
 
-    /* =========================================================================
-       12. 메인 XR 애니메이션 루프 (고프레임 72~90 FPS 최적화)
-       ========================================================================= */
-    const clock = new THREE.Clock();
-    const dummy = new THREE.Object3D();
-    const camWorldPos = new THREE.Vector3();
+      /* =========================================================================
+         12. PC / 모바일 입력 바인딩
+         ========================================================================= */
+      window.addEventListener('keydown', (e) => {
+        unlockAudioAndSpeech();
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = true;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = true;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+        if (e.code === 'KeyV') cycleLanguage();
+        if (e.code === 'KeyR') speakCurrentContext();
+        if (e.code === 'KeyL') toggleHeadlamp();
+        if (e.code === 'KeyT') toggleLabels();
+        if (e.code === 'Digit1') setSpeedByIndex(0);
+        if (e.code === 'Digit2') setSpeedByIndex(1);
+        if (e.code === 'Digit3') setSpeedByIndex(2);
+        if (e.code === 'Digit4') setSpeedByIndex(3);
+      });
 
-    function startApp() {
-      prevAnatM = uToAnatomicalMeters(currentU);
-      setCameraAlongPath(currentU, 0, false);
-      updateAllHUDs(true);
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = false;
+        if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = false;
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+      });
 
-      renderer.setAnimationLoop(() => {
-        const dt = Math.min(clock.getDelta(), 0.08);
-        const elapsed = clock.elapsedTime;
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        unlockAudioAndSpeech();
+        isDragging = true;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging || renderer.xr.isPresenting) return;
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        userYawOffset -= dx * 0.004;
+        userPitchOffset = THREE.MathUtils.clamp(userPitchOffset - dy * 0.004, -1.35, 1.35);
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
 
-        let moveInput = 0;
-        let turnInput = 0;
+      function bindHoldBtn(id, key) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const onStart = (e) => { e.preventDefault(); unlockAudioAndSpeech(); touchMove[key] = true; };
+        const onEnd = () => { touchMove[key] = false; };
+        el.addEventListener('pointerdown', onStart);
+        el.addEventListener('pointerup', onEnd);
+        el.addEventListener('pointerleave', onEnd);
+        el.addEventListener('pointercancel', onEnd);
+      }
+      bindHoldBtn('btn-walk-forward', 'forward');
+      bindHoldBtn('btn-walk-back', 'backward');
+      bindHoldBtn('btn-turn-left', 'left');
+      bindHoldBtn('btn-turn-right', 'right');
 
-        // 1) Meta Quest WebXR 컨트롤러 직접 폴링
-        const xrSession = renderer.xr.getSession();
-        if (xrSession && xrSession.inputSources) {
-          let idx = 0;
-          for (const source of xrSession.inputSources) {
-            const gp = source.gamepad;
-            if (!gp) continue;
+      document.querySelectorAll('#lang-selector .lang-pill').forEach((btn) => {
+        btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
+      });
+      document.getElementById('btn-replay-voice').addEventListener('click', () => {
+        unlockAudioAndSpeech();
+        speakCurrentContext();
+      });
+      document.querySelectorAll('#speed-selector .speed-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          unlockAudioAndSpeech();
+          setSpeedByIndex(Number(btn.dataset.speedIdx));
+        });
+      });
+      document.getElementById('btn-labels').addEventListener('click', () => { unlockAudioAndSpeech(); toggleLabels(); });
+      document.getElementById('btn-headlamp').addEventListener('click', () => { unlockAudioAndSpeech(); toggleHeadlamp(); });
+      document.getElementById('btn-restart').addEventListener('click', () => restartJourney());
+      document.getElementById('btn-finish-restart').addEventListener('click', () => restartJourney());
 
-            let sx = 0, sy = 0;
-            if (gp.axes.length >= 4) {
-              sx = gp.axes[2];
-              sy = gp.axes[3];
-              if (Math.abs(sx) < 0.05 && Math.abs(sy) < 0.05) {
+      document.querySelectorAll('#organ-jump-bar .jump-pill').forEach((btn) => {
+        btn.addEventListener('click', () => jumpToZone(btn.dataset.jump));
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      /* =========================================================================
+         13. 메인 WebXR 애니메이션 루프 (window.onload 시작)
+         ========================================================================= */
+      const clock = new THREE.Clock();
+      const dummy = new THREE.Object3D();
+      const camWorldPos = new THREE.Vector3();
+
+      function startApp() {
+        prevAnatM = uToAnatomicalMeters(currentU);
+        setCameraAlongPath(currentU, 0, false);
+        updateVoiceStatusBadge();
+        updateAllHUDs(true);
+
+        renderer.setAnimationLoop(() => {
+          const dt = Math.min(clock.getDelta(), 0.08);
+          const elapsed = clock.elapsedTime;
+
+          let moveInput = 0;
+          let turnInput = 0;
+
+          // 1) Meta Quest WebXR 컨트롤러 폴링
+          const xrSession = renderer.xr.getSession();
+          if (xrSession && xrSession.inputSources) {
+            let idx = 0;
+            for (const source of xrSession.inputSources) {
+              const gp = source.gamepad;
+              if (!gp) continue;
+
+              let sx = 0, sy = 0;
+              if (gp.axes.length >= 4) {
+                sx = gp.axes[2];
+                sy = gp.axes[3];
+                if (Math.abs(sx) < 0.05 && Math.abs(sy) < 0.05) {
+                  sx = gp.axes[0];
+                  sy = gp.axes[1];
+                }
+              } else if (gp.axes.length >= 2) {
                 sx = gp.axes[0];
                 sy = gp.axes[1];
               }
-            } else if (gp.axes.length >= 2) {
-              sx = gp.axes[0];
-              sy = gp.axes[1];
-            }
 
-            if (Math.abs(sy) > 0.15) moveInput += -sy;
-            if (Math.abs(sx) > 0.15) turnInput += sx;
+              if (Math.abs(sy) > 0.15) moveInput += -sy;
+              if (Math.abs(sx) > 0.15) turnInput += sx;
 
-            const slot = idx % 2;
-            const isLeft = source.handedness === 'left';
+              const slot = idx % 2;
+              const isLeft = source.handedness === 'left';
 
-            // 트리거(0) 또는 오른손 A(4): 조명 토글 / 완주 시 재시작
-            const trigNow = (gp.buttons[0] && gp.buttons[0].pressed) || (!isLeft && gp.buttons[4] && gp.buttons[4].pressed);
-            if (trigNow && !triggerPrev[slot]) {
-              initAudio();
-              if (isFinished) restartJourney();
-              else toggleHeadlamp();
-            }
-            triggerPrev[slot] = !!trigNow;
+              // 트리거(0) 또는 오른손 A(4): 조명 토글 / 완주 시 재시작
+              const trigNow = (gp.buttons[0] && gp.buttons[0].pressed) || (!isLeft && gp.buttons[4] && gp.buttons[4].pressed);
+              if (trigNow && !triggerPrev[slot]) {
+                unlockAudioAndSpeech();
+                if (isFinished) restartJourney();
+                else toggleHeadlamp();
+              }
+              triggerPrev[slot] = !!trigNow;
 
-            // 그립(1) 또는 왼손 X(4): 이동 속도 (1x / 3x)
-            const speedNow = (gp.buttons[1] && gp.buttons[1].pressed) || (isLeft && gp.buttons[4] && gp.buttons[4].pressed);
-            if (speedNow && !speedBtnPrev[slot]) {
-              initAudio();
-              toggleSpeed();
-            }
-            speedBtnPrev[slot] = !!speedNow;
+              // 그립(1) 또는 왼손 X(4): 속도 순환 (0.2x -> 0.5x -> 1x -> 3x)
+              const speedNow = (gp.buttons[1] && gp.buttons[1].pressed) || (isLeft && gp.buttons[4] && gp.buttons[4].pressed);
+              if (speedNow && !speedBtnPrev[slot]) {
+                unlockAudioAndSpeech();
+                toggleSpeed();
+              }
+              speedBtnPrev[slot] = !!speedNow;
 
-            // B / Y(5): 표지판 ON/OFF (수업 퀴즈 모드)
-            const labelNow = gp.buttons[5] && gp.buttons[5].pressed;
-            if (labelNow && !labelBtnPrev[slot]) {
-              initAudio();
-              toggleLabels();
-            }
-            labelBtnPrev[slot] = !!labelNow;
+              // 오른손 B(5): 3D 조직 표지판 토글
+              const labelNow = !isLeft && gp.buttons[5] && gp.buttons[5].pressed;
+              if (labelNow && !labelBtnPrev[slot]) {
+                unlockAudioAndSpeech();
+                toggleLabels();
+              }
+              labelBtnPrev[slot] = !!labelNow;
 
-            idx++;
-          }
-        }
+              // 왼손 Y(5): 언어 순환 (ko -> en -> ja -> zh -> off)
+              const langNow = isLeft && gp.buttons[5] && gp.buttons[5].pressed;
+              if (langNow && !langBtnPrev[slot]) {
+                unlockAudioAndSpeech();
+                cycleLanguage();
+              }
+              langBtnPrev[slot] = !!langNow;
 
-        // 2) PC / 모바일 입력 합산
-        if (keys.forward || touchMove.forward) moveInput += 1.0;
-        if (keys.backward || touchMove.backward) moveInput -= 1.0;
-        if (keys.left || touchMove.left) turnInput -= 0.9;
-        if (keys.right || touchMove.right) turnInput += 0.9;
-
-        moveInput = THREE.MathUtils.clamp(moveInput, -1, 1);
-        turnInput = THREE.MathUtils.clamp(turnInput, -1, 1);
-
-        // 3) 부드러운 가감속 댐핑 적용 (VR 멀미 방지) 및 경로 이동·누적 거리 계산
-        currentMoveVelocity += (moveInput - currentMoveVelocity) * Math.min(1, dt * 5.0);
-        if (Math.abs(currentMoveVelocity) < 0.004 && moveInput === 0) currentMoveVelocity = 0;
-
-        currentTurnVelocity += (turnInput - currentTurnVelocity) * Math.min(1, dt * 6.0);
-        if (Math.abs(currentTurnVelocity) < 0.004 && turnInput === 0) currentTurnVelocity = 0;
-
-        const isMoving = Math.abs(currentMoveVelocity) > 0.005;
-        if (isMoving) {
-          if (!timerRunning && !isFinished) timerRunning = true;
-          const baseSpeedU = 0.011;
-          currentU = THREE.MathUtils.clamp(currentU + currentMoveVelocity * baseSpeedU * speedMultiplier * dt, 0.003, 0.990);
-          walkBobPhase += dt * 6.2 * Math.abs(currentMoveVelocity) * Math.min(1.3, Math.max(0.4, speedMultiplier));
-
-          const nowM = uToAnatomicalMeters(currentU);
-          totalWalkedMeters += Math.abs(nowM - prevAnatM);
-          prevAnatM = nowM;
-        }
-
-        // 완만한 회전 속도 (VR 어지러움 완화)
-        if (Math.abs(currentTurnVelocity) > 0.005) {
-          userYawOffset -= currentTurnVelocity * 0.95 * dt;
-        }
-
-        if (timerRunning && !isFinished) {
-          elapsedSeconds += dt;
-        }
-
-        const zone = getZoneByU(currentU);
-        if (zone.id !== lastZoneId) {
-          lastZoneId = zone.id;
-          playChime(false);
-          updateAllHUDs(true);
-        }
-
-        // 위장 거대 동굴 진입 시 안개를 부드럽게 걷어내 광활한 공간감 극대화
-        const targetFog = zone.id === 'stomach' ? 0.0065 : (zone.id === 'large_intestine' ? 0.015 : 0.022);
-        scene.fog.density += (targetFog - scene.fog.density) * Math.min(1, dt * 3.5);
-
-        setCameraAlongPath(currentU, dt, isMoving);
-        camera.getWorldPosition(camWorldPos);
-
-        // 4) 25개 3D 표지판 거리별 자연스러운 스케일링 & 관찰 집계
-        let closestMarker = null;
-        let closestDist = Infinity;
-
-        for (let i = 0; i < tissueMarkers.length; i++) {
-          const m = tissueMarkers[i];
-          const dist = camWorldPos.distanceTo(m.anchorPos);
-          if (dist < closestDist) {
-            closestDist = dist;
-            closestMarker = m;
-          }
-
-          if (labelsVisible) {
-            const maxVisDist = m.baseScale > 1.4 ? 40 : 20;
-            if (dist < maxVisDist) {
-              m.group.visible = true;
-              const focus = THREE.MathUtils.clamp(1 - (dist - 3.5) / (maxVisDist - 3.5), 0, 1);
-              const sc = 0.72 + focus * 0.36;
-              m.sprite.scale.set(m.baseW * sc, m.baseH * sc, 1);
-              m.spriteMat.opacity = 0.28 + focus * 0.72;
-              m.lineMat.opacity = 0.20 + focus * 0.68;
-            } else {
-              m.group.visible = false;
+              idx++;
             }
           }
-        }
 
-        if (closestMarker && closestDist < 15) {
-          activeNearbyTissue = closestMarker;
-          if (!observedTissueIds.has(closestMarker.id)) {
-            observedTissueIds.add(closestMarker.id);
+          // 2) PC / 모바일 입력 합산
+          if (keys.forward || touchMove.forward) moveInput += 1.0;
+          if (keys.backward || touchMove.backward) moveInput -= 1.0;
+          if (keys.left || touchMove.left) turnInput -= 0.9;
+          if (keys.right || touchMove.right) turnInput += 0.9;
+
+          moveInput = THREE.MathUtils.clamp(moveInput, -1, 1);
+          turnInput = THREE.MathUtils.clamp(turnInput, -1, 1);
+
+          // 3) 부드러운 가감속 댐핑 (VR 멀미 방지)
+          currentMoveVelocity += (moveInput - currentMoveVelocity) * Math.min(1, dt * 5.0);
+          if (Math.abs(currentMoveVelocity) < 0.004 && moveInput === 0) currentMoveVelocity = 0;
+
+          currentTurnVelocity += (turnInput - currentTurnVelocity) * Math.min(1, dt * 6.0);
+          if (Math.abs(currentTurnVelocity) < 0.004 && turnInput === 0) currentTurnVelocity = 0;
+
+          const isMoving = Math.abs(currentMoveVelocity) > 0.005;
+          if (isMoving) {
+            if (!timerRunning && !isFinished) timerRunning = true;
+            const baseSpeedU = 0.011;
+            currentU = THREE.MathUtils.clamp(currentU + currentMoveVelocity * baseSpeedU * speedMultiplier * dt, 0.003, 0.990);
+            walkBobPhase += dt * 6.0 * Math.abs(currentMoveVelocity) * Math.min(1.25, Math.max(0.4, speedMultiplier));
+
+            const nowM = uToAnatomicalMeters(currentU);
+            totalWalkedMeters += Math.abs(nowM - prevAnatM);
+            prevAnatM = nowM;
+          }
+
+          if (Math.abs(currentTurnVelocity) > 0.005) {
+            userYawOffset -= currentTurnVelocity * 0.90 * dt;
+          }
+
+          if (timerRunning && !isFinished) {
+            elapsedSeconds += dt;
+          }
+
+          const zone = getZoneByU(currentU);
+          if (zone.id !== lastZoneId) {
+            lastZoneId = zone.id;
+            playChime(false);
             updateAllHUDs(true);
           }
-        } else {
-          activeNearbyTissue = null;
-        }
 
-        // 완주 판정
-        if (!isFinished && currentU >= 0.980) {
-          isFinished = true;
-          timerRunning = false;
-          playChime(true);
-          updateFinishBoard3D();
+          // 위장 거대 동굴 진입 시 안개 완화
+          const targetFog = zone.id === 'stomach' ? 0.0055 : (zone.id === 'large_intestine' ? 0.014 : 0.022);
+          scene.fog.density += (targetFog - scene.fog.density) * Math.min(1, dt * 3.5);
 
-          document.getElementById('finish-dist').textContent = `${totalWalkedMeters.toFixed(2)} m`;
-          document.getElementById('finish-time').textContent = formatTime(elapsedSeconds);
-          document.getElementById('finish-obs').textContent = `${observedTissueIds.size} / ${tissueMarkers.length}`;
-          document.getElementById('finish-banner').classList.remove('hidden');
-          updateAllHUDs(true);
-        }
+          setCameraAlongPath(currentU, dt, isMoving);
+          camera.getWorldPosition(camWorldPos);
 
-        // 5) 부드러운 생체 애니메이션
-        if (anim.epiglottis) {
-          anim.epiglottis.rotation.x = 0.48 + Math.sin(elapsed * 1.3) * 0.14;
-        }
+          // 4) 25개 3D 표지판 거리별 스케일링 & 자동 음성 안내 트리거
+          let closestMarker = null;
+          let closestDist = Infinity;
 
-        for (let i = 0; i < anim.peristalsisRings.length; i++) {
-          const item = anim.peristalsisRings[i];
-          const p = (item.phase + elapsed * 0.28) % 1;
-          const u = 0.082 + p * 0.058;
-          const f = getPathFrame(u);
-          item.mesh.position.copy(f.pos);
-          item.mesh.lookAt(f.pos.clone().add(f.tangent));
-          item.mesh.scale.setScalar(0.86 + Math.sin(p * Math.PI) * 0.2);
-        }
+          for (let i = 0; i < tissueMarkers.length; i++) {
+            const m = tissueMarkers[i];
+            const dist = camWorldPos.distanceTo(m.anchorPos);
+            if (dist < closestDist) {
+              closestDist = dist;
+              closestMarker = m;
+            }
 
-        // 위액 웅덩이 잔잔한 물결 + 기포 + 미즙
-        if (anim.gastricPool && zone.id === 'stomach') {
-          anim.gastricPool.position.y = anim.gastricPoolBaseY + Math.sin(elapsed * 1.4) * 0.12;
-          const posAttr = anim.gastricPool.geometry.attributes.position;
-          for (let i = 0; i < posAttr.count; i++) {
-            const vx = posAttr.getX(i);
-            const vz = posAttr.getZ(i);
-            posAttr.setY(i, Math.sin(vx * 0.42 + elapsed * 1.9) * 0.12 + Math.cos(vz * 0.36 - elapsed * 1.6) * 0.12);
+            if (labelsVisible) {
+              const maxVisDist = m.baseScale > 1.4 ? 40 : 20;
+              if (dist < maxVisDist) {
+                m.group.visible = true;
+                const focus = THREE.MathUtils.clamp(1 - (dist - 3.5) / (maxVisDist - 3.5), 0, 1);
+                const sc = 0.72 + focus * 0.36;
+                m.sprite.scale.set(m.baseW * sc, m.baseH * sc, 1);
+                m.spriteMat.opacity = 0.28 + focus * 0.72;
+                m.lineMat.opacity = 0.20 + focus * 0.68;
+              } else {
+                m.group.visible = false;
+              }
+            }
           }
-          posAttr.needsUpdate = true;
-        }
 
-        if (anim.gastricBubbles) {
-          for (let i = 0; i < anim.gastricBubbleData.length; i++) {
-            const d = anim.gastricBubbleData[i];
-            const lift = (elapsed * d.speed + d.phase) % d.maxLift;
-            dummy.position.set(
-              d.basePos.x + Math.sin(elapsed * 1.8 + d.phase) * 0.22,
-              d.basePos.y + lift,
-              d.basePos.z + Math.cos(elapsed * 1.6 + d.phase) * 0.22
-            );
-            dummy.rotation.set(0, 0, 0);
-            dummy.scale.setScalar(Math.max(0.06, d.scale * (1 - lift / (d.maxLift * 1.05))));
-            dummy.updateMatrix();
-            anim.gastricBubbles.setMatrixAt(i, dummy.matrix);
+          const speakThreshold = (closestMarker && closestMarker.baseScale > 1.4) ? 13.5 : 6.2;
+          if (closestMarker && closestDist < 15) {
+            activeNearbyTissue = closestMarker;
+            if (!observedTissueIds.has(closestMarker.id)) {
+              observedTissueIds.add(closestMarker.id);
+              updateAllHUDs(true);
+            }
+            if (closestDist < speakThreshold && closestMarker.id !== lastSpokenTissueId) {
+              lastSpokenTissueId = closestMarker.id;
+              if (speechUnlocked && currentLang !== 'off') {
+                speakTissue(closestMarker.id);
+              }
+            }
+          } else {
+            activeNearbyTissue = null;
           }
-          anim.gastricBubbles.instanceMatrix.needsUpdate = true;
-        }
 
-        for (let i = 0; i < anim.chymeSpheres.length; i++) {
-          const b = anim.chymeSpheres[i];
-          b.mesh.position.y = anim.gastricPoolBaseY + 0.12 + Math.sin(elapsed * 1.5 + b.phase) * 0.18;
-          b.mesh.position.x = b.baseX + Math.sin(elapsed * 0.55 + b.phase) * 0.35;
-          b.mesh.rotation.x += dt * b.rotSpeed;
-          b.mesh.rotation.y += dt * b.rotSpeed * 0.7;
-        }
+          // 완주 판정
+          if (!isFinished && currentU >= 0.980) {
+            isFinished = true;
+            timerRunning = false;
+            playChime(true);
+            updateFinishBoard3D();
 
-        if (anim.pylorusRing) {
-          anim.pylorusRing.scale.setScalar(0.94 + Math.sin(elapsed * 2.0) * 0.08);
-        }
+            document.getElementById('finish-dist').textContent = `${totalWalkedMeters.toFixed(2)} m`;
+            document.getElementById('finish-time').textContent = formatTime(elapsedSeconds);
+            document.getElementById('finish-obs').textContent = `${observedTissueIds.size} / ${tissueMarkers.length}`;
+            document.getElementById('finish-banner').classList.remove('hidden');
+            updateAllHUDs(true);
 
-        if (anim.bileParticles) {
-          for (let i = 0; i < anim.bileData.length; i++) {
-            const d = anim.bileData[i];
-            const t = (elapsed * d.speed + d.phase) % 1.8;
-            dummy.position.copy(d.origin)
-              .addScaledVector(d.dir, t * 0.5)
-              .addScaledVector(d.tangent, t * 0.72)
-              .add(new THREE.Vector3(d.sx * t * 0.28, d.sy * t * 0.28, 0));
-            dummy.rotation.set(0, 0, 0);
-            dummy.scale.setScalar(Math.max(0.1, 1.0 - t * 0.5));
-            dummy.updateMatrix();
-            anim.bileParticles.setMatrixAt(i, dummy.matrix);
+            const ui = UI_TEXT[getDisplayLang()];
+            if (speechUnlocked && currentLang !== 'off') {
+              speakText(`${ui.finishTitle} ${ui.finishDesc}`);
+            }
           }
-          anim.bileParticles.instanceMatrix.needsUpdate = true;
-        }
 
-        if (anim.microbesMesh) {
-          for (let i = 0; i < anim.microbeData.length; i++) {
-            const d = anim.microbeData[i];
-            dummy.position.set(
-              d.basePos.x + Math.sin(elapsed * 1.3 + d.phase) * 0.08,
-              d.basePos.y + Math.cos(elapsed * 1.1 + d.phase) * 0.08,
-              d.basePos.z
-            );
-            dummy.rotation.set(d.rot.x + elapsed * 0.35, d.rot.y + elapsed * 0.28, d.rot.z);
-            dummy.scale.setScalar(1.0);
-            dummy.updateMatrix();
-            anim.microbesMesh.setMatrixAt(i, dummy.matrix);
+          // 5) 생체 애니메이션
+          if (anim.epiglottis) {
+            anim.epiglottis.rotation.x = 0.48 + Math.sin(elapsed * 1.3) * 0.14;
           }
-          anim.microbesMesh.instanceMatrix.needsUpdate = true;
-        }
 
-        if (anim.waterParticles) {
-          for (let i = 0; i < anim.waterData.length; i++) {
-            const d = anim.waterData[i];
-            const r = (elapsed * d.speed + d.phase) % 2.0;
-            const ang = d.angle - elapsed * 0.32;
-            dummy.position.copy(d.center)
-              .addScaledVector(d.right, Math.cos(ang) * r)
-              .addScaledVector(d.up, Math.sin(ang) * r);
-            dummy.rotation.set(0, 0, 0);
-            dummy.scale.setScalar(Math.max(0.08, 1.0 - r / 2.2));
-            dummy.updateMatrix();
-            anim.waterParticles.setMatrixAt(i, dummy.matrix);
+          for (let i = 0; i < anim.peristalsisRings.length; i++) {
+            const item = anim.peristalsisRings[i];
+            const p = (item.phase + elapsed * 0.28) % 1;
+            const u = 0.082 + p * 0.058;
+            const f = getPathFrame(u);
+            item.mesh.position.copy(f.pos);
+            item.mesh.lookAt(f.pos.clone().add(f.tangent));
+            item.mesh.scale.setScalar(0.86 + Math.sin(p * Math.PI) * 0.2);
           }
-          anim.waterParticles.instanceMatrix.needsUpdate = true;
-        }
 
-        if (anim.finishRing) {
-          anim.finishRing.rotation.z = elapsed * 0.6;
-        }
+          if (anim.gastricPool && zone.id === 'stomach') {
+            anim.gastricPool.position.y = anim.gastricPoolBaseY + Math.sin(elapsed * 1.4) * 0.12;
+            const posAttr = anim.gastricPool.geometry.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+              const vx = posAttr.getX(i);
+              const vz = posAttr.getZ(i);
+              posAttr.setY(i, Math.sin(vx * 0.42 + elapsed * 1.9) * 0.12 + Math.cos(vz * 0.36 - elapsed * 1.6) * 0.12);
+            }
+            posAttr.needsUpdate = true;
+          }
 
-        updateAllHUDs(false);
-        renderer.render(scene, camera);
-      });
-    }
+          if (anim.gastricBubbles) {
+            for (let i = 0; i < anim.gastricBubbleData.length; i++) {
+              const d = anim.gastricBubbleData[i];
+              const lift = (elapsed * d.speed + d.phase) % d.maxLift;
+              dummy.position.set(
+                d.basePos.x + Math.sin(elapsed * 1.8 + d.phase) * 0.22,
+                d.basePos.y + lift,
+                d.basePos.z + Math.cos(elapsed * 1.6 + d.phase) * 0.22
+              );
+              dummy.rotation.set(0, 0, 0);
+              dummy.scale.setScalar(Math.max(0.06, d.scale * (1 - lift / (d.maxLift * 1.05))));
+              dummy.updateMatrix();
+              anim.gastricBubbles.setMatrixAt(i, dummy.matrix);
+            }
+            anim.gastricBubbles.instanceMatrix.needsUpdate = true;
+          }
 
-    window.addEventListener('load', startApp);
+          for (let i = 0; i < anim.chymeSpheres.length; i++) {
+            const b = anim.chymeSpheres[i];
+            b.mesh.position.y = anim.gastricPoolBaseY + 0.12 + Math.sin(elapsed * 1.5 + b.phase) * 0.18;
+            b.mesh.position.x = b.baseX + Math.sin(elapsed * 0.55 + b.phase) * 0.35;
+            b.mesh.rotation.x += dt * b.rotSpeed;
+            b.mesh.rotation.y += dt * b.rotSpeed * 0.7;
+          }
+
+          if (anim.pylorusRing) {
+            anim.pylorusRing.scale.setScalar(0.94 + Math.sin(elapsed * 2.0) * 0.08);
+          }
+
+          if (anim.bileParticles) {
+            for (let i = 0; i < anim.bileData.length; i++) {
+              const d = anim.bileData[i];
+              const t = (elapsed * d.speed + d.phase) % 1.8;
+              dummy.position.copy(d.origin)
+                .addScaledVector(d.dir, t * 0.5)
+                .addScaledVector(d.tangent, t * 0.72)
+                .add(new THREE.Vector3(d.sx * t * 0.28, d.sy * t * 0.28, 0));
+              dummy.rotation.set(0, 0, 0);
+              dummy.scale.setScalar(Math.max(0.1, 1.0 - t * 0.5));
+              dummy.updateMatrix();
+              anim.bileParticles.setMatrixAt(i, dummy.matrix);
+            }
+            anim.bileParticles.instanceMatrix.needsUpdate = true;
+          }
+
+          if (anim.microbesMesh) {
+            for (let i = 0; i < anim.microbeData.length; i++) {
+              const d = anim.microbeData[i];
+              dummy.position.set(
+                d.basePos.x + Math.sin(elapsed * 1.3 + d.phase) * 0.08,
+                d.basePos.y + Math.cos(elapsed * 1.1 + d.phase) * 0.08,
+                d.basePos.z
+              );
+              dummy.rotation.set(d.rot.x + elapsed * 0.35, d.rot.y + elapsed * 0.28, d.rot.z);
+              dummy.scale.setScalar(1.0);
+              dummy.updateMatrix();
+              anim.microbesMesh.setMatrixAt(i, dummy.matrix);
+            }
+            anim.microbesMesh.instanceMatrix.needsUpdate = true;
+          }
+
+          if (anim.waterParticles) {
+            for (let i = 0; i < anim.waterData.length; i++) {
+              const d = anim.waterData[i];
+              const r = (elapsed * d.speed + d.phase) % 2.0;
+              const ang = d.angle - elapsed * 0.32;
+              dummy.position.copy(d.center)
+                .addScaledVector(d.right, Math.cos(ang) * r)
+                .addScaledVector(d.up, Math.sin(ang) * r);
+              dummy.rotation.set(0, 0, 0);
+              dummy.scale.setScalar(Math.max(0.08, 1.0 - r / 2.2));
+              dummy.updateMatrix();
+              anim.waterParticles.setMatrixAt(i, dummy.matrix);
+            }
+            anim.waterParticles.instanceMatrix.needsUpdate = true;
+          }
+
+          if (anim.finishRing) {
+            anim.finishRing.rotation.z = elapsed * 0.6;
+          }
+
+          updateAllHUDs(false);
+          renderer.render(scene, camera);
+        });
+      }
+
+      window.onload = startApp;
+    })();
   </script>
 </body>
 </html>
