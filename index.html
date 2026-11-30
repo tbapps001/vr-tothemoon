@@ -42,6 +42,19 @@
       border: 1px solid rgba(148, 163, 184, 0.24);
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.52);
     }
+    .compact-card {
+      background: rgba(10, 15, 30, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.48);
+    }
+    .desc-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
     .glass-emerald {
       background: rgba(6, 78, 59, 0.86);
       backdrop-filter: blur(14px);
@@ -188,6 +201,9 @@
 
     <!-- Right: View & Simulation Toggles -->
     <div class="glass rounded-2xl p-1 flex flex-wrap items-center gap-1 pointer-events-auto max-w-full">
+      <button id="btn-reopen-info" style="display: none;" class="px-2 py-1.5 rounded-xl text-[11px] font-bold bg-sky-600/90 hover:bg-sky-500 text-white shadow transition items-center gap-1 cursor-pointer">
+        <span>ℹ️</span><span data-i18n="info">정보</span>
+      </button>
       <button id="btn-overview" class="px-2 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-800/80 hover:bg-sky-600/80 text-slate-100 transition flex items-center gap-1">
         <span>🌌</span><span data-i18n="overview">전체 보기</span>
       </button>
@@ -216,88 +232,91 @@
     </div>
   </header>
 
-  <!-- LEFT STACK: GALACTIC TELEMETRY + FLIGHT TELEMETRY & ORBITAL COLLISION SHIELD -->
-  <div class="fixed top-[68px] left-2.5 z-20 flex flex-col gap-2 w-64 sm:w-72 pointer-events-none max-h-[56vh] overflow-y-auto no-scrollbar">
-    <!-- Galactic Motion Telemetry Card -->
-    <section id="galactic-hud" class="glass rounded-2xl p-2.5 pointer-events-auto transition-all duration-300">
-      <div class="flex items-center justify-between gap-2 mb-1.5">
-        <div id="gal-status" class="text-[11px] font-extrabold text-cyan-300 flex items-center gap-1.5">
-          <span class="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span>🌀 태양계 은하 공전 중</span>
+  <!-- TOP-LEFT COMPACT STACK: CELESTIAL INFO CARD + COLLAPSIBLE GALACTIC TELEMETRY + FLIGHT HUD -->
+  <div class="fixed top-[62px] left-2.5 z-30 flex flex-col gap-1.5 w-[255px] max-w-[calc(100vw-24px)] pointer-events-none">
+    <!-- Compact Celestial Body / Star Description Card (255px, non-obstructive) -->
+    <aside id="info-card" style="padding: 8px 10px;" class="compact-card rounded-xl pointer-events-auto transition-opacity duration-200">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="min-w-0 flex-1">
+          <span id="info-category" class="inline-block text-[9.5px] font-bold tracking-wide px-1.5 py-0.2 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 leading-tight">항성 (G2V)</span>
+          <h2 id="info-name" class="text-[13px] font-extrabold text-white leading-tight truncate mt-0.5">태양 (Sun)</h2>
         </div>
-        <button id="btn-reset-dist" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition" data-i18n="resetDist">초기화</button>
+        <div class="flex items-center gap-1 shrink-0" style="z-index: 50; pointer-events: auto;">
+          <button id="btn-minimize-info" type="button" title="접기" style="min-width: 26px; min-height: 26px; pointer-events: auto; cursor: pointer;" class="rounded-lg bg-slate-800/85 hover:bg-slate-700 text-slate-200 text-xs font-extrabold flex items-center justify-center border border-slate-600/40">−</button>
+          <button id="btn-close-info" type="button" title="닫기" style="z-index: 50; min-width: 28px; min-height: 28px; pointer-events: auto; cursor: pointer;" class="rounded-lg bg-slate-800/90 hover:bg-rose-600 text-slate-200 hover:text-white text-xs font-extrabold flex items-center justify-center border border-slate-600/40 transition">✕</button>
+        </div>
       </div>
-      <div class="grid grid-cols-2 gap-1.5 text-[10px]">
-        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 px-2 py-1 col-span-2 flex items-center justify-between">
+      <div id="info-card-body" class="mt-1.5">
+        <p id="info-desc" class="text-[11px] text-slate-200/90 leading-[1.38] desc-clamp mb-1.5"></p>
+        <div id="info-stats" class="grid grid-cols-2 gap-1 text-[10.5px]"></div>
+      </div>
+    </aside>
+
+    <!-- Collapsible Galactic Motion Telemetry Card -->
+    <section id="galactic-hud" style="padding: 7px 10px;" class="compact-card rounded-xl pointer-events-auto transition-all duration-200">
+      <div class="flex items-center justify-between gap-1">
+        <div id="gal-status" class="text-[10.5px] font-extrabold text-cyan-300 flex items-center gap-1.5 truncate">
+          <span class="inline-block w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+          <span class="truncate">🌀 태양계 은하 공전 중</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-reset-dist" type="button" class="text-[9.5px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-800/85 hover:bg-slate-700 text-slate-300 transition cursor-pointer" data-i18n="resetDist">초기화</button>
+          <button id="btn-toggle-gal-hud" type="button" style="min-width: 22px; min-height: 22px; cursor: pointer;" class="rounded-md bg-slate-800/85 hover:bg-slate-700 text-slate-300 text-[11px] font-bold flex items-center justify-center">−</button>
+        </div>
+      </div>
+      <div id="galactic-hud-body" class="grid grid-cols-2 gap-1 text-[10px] mt-1.5">
+        <div class="rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1 col-span-2 flex items-center justify-between">
           <span class="text-slate-400" data-i18n="galSpeedLabel">은하 공전 (실제)</span>
           <span id="gal-real-speed" class="font-bold text-white">230 km/s · 60.2°</span>
         </div>
-        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 px-2 py-1">
-          <div class="text-slate-400" data-i18n="galScaledLabel">환산 속도</div>
+        <div class="rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1">
+          <div class="text-slate-400 text-[9.5px]" data-i18n="galScaledLabel">환산 속도</div>
           <div id="gal-scaled-speed" class="font-bold text-amber-300 truncate">초당 약 1.39억 km</div>
         </div>
-        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 px-2 py-1">
-          <div class="text-slate-400" data-i18n="galDistLabel">누적 이동</div>
+        <div class="rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1">
+          <div class="text-slate-400 text-[9.5px]" data-i18n="galDistLabel">누적 이동</div>
           <div id="gal-cum-dist" class="font-extrabold text-cyan-300 truncate">0 km</div>
         </div>
       </div>
     </section>
 
-    <!-- Flight Telemetry & Collision Shield Card (Visible in Astronaut & Spaceship modes) -->
-    <section id="flight-hud" class="hidden glass rounded-2xl p-2.5 pointer-events-auto transition-all duration-200">
-      <div class="flex items-center justify-between gap-1.5 mb-1.5">
-        <div id="flight-craft-title" class="text-xs font-extrabold text-sky-300 flex items-center gap-1.5">
+    <!-- Compact Flight Telemetry & Collision Shield Card (Astronaut & Spaceship modes) -->
+    <section id="flight-hud" style="padding: 7px 10px;" class="hidden compact-card rounded-xl pointer-events-auto transition-all duration-200">
+      <div class="flex items-center justify-between gap-1 mb-1">
+        <div id="flight-craft-title" class="text-[11px] font-extrabold text-sky-300 flex items-center gap-1 truncate">
           <span>🧑‍🚀</span><span>우주인 EVA 유영 중</span>
         </div>
-        <span id="flight-speed-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/40">1.0x</span>
+        <span id="flight-speed-badge" class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full bg-sky-500/25 text-sky-200 border border-sky-400/40">1.0x</span>
       </div>
 
       <!-- Orbital Shield Collision Alert Banner -->
-      <div id="shield-alert" class="hidden glass-shield rounded-xl px-2.5 py-1.5 mb-1.5 text-[11px] font-extrabold text-cyan-100 flex items-center gap-1.5 animate-pulse">
+      <div id="shield-alert" class="hidden glass-shield rounded-lg px-2 py-1 mb-1 text-[10px] font-extrabold text-cyan-100 flex items-center gap-1 animate-pulse">
         <span>🛡️</span>
-        <span id="shield-alert-text" data-i18n="shieldAlert">안전 궤도 보호막 작동 (Orbital Shield Active)</span>
+        <span id="shield-alert-text" class="truncate" data-i18n="shieldAlert">안전 궤도 보호막 작동</span>
       </div>
 
       <!-- Autopilot Status Banner -->
-      <div id="autopilot-alert" class="hidden rounded-xl bg-indigo-900/80 border border-indigo-400/60 px-2.5 py-1.5 mb-1.5 text-[11px] font-bold text-indigo-100 flex items-center justify-between gap-1">
+      <div id="autopilot-alert" class="hidden rounded-lg bg-indigo-900/80 border border-indigo-400/60 px-2 py-1 mb-1 text-[10px] font-bold text-indigo-100 flex items-center justify-between gap-1">
         <span id="autopilot-text" class="truncate">🚀 자동 접근: 지구</span>
-        <button id="btn-cancel-autopilot" class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white shrink-0" data-i18n="cancelAuto">해제</button>
+        <button id="btn-cancel-autopilot" type="button" class="text-[9.5px] px-1.5 py-0.5 rounded bg-indigo-700 hover:bg-indigo-600 text-white shrink-0 cursor-pointer" data-i18n="cancelAuto">해제</button>
       </div>
 
-      <div class="grid grid-cols-2 gap-1.5 text-[10px]">
-        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 px-2 py-1">
-          <div class="text-slate-400" data-i18n="nearestBodyLabel">최근접 천체</div>
+      <div class="grid grid-cols-2 gap-1 text-[10px]">
+        <div class="rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1">
+          <div class="text-slate-400 text-[9.5px]" data-i18n="nearestBodyLabel">최근접 천체</div>
           <div id="flight-nearest-name" class="font-bold text-white truncate">지구 (Earth)</div>
         </div>
-        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 px-2 py-1">
-          <div class="text-slate-400" data-i18n="altitudeLabel">표면 고도</div>
+        <div class="rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1">
+          <div class="text-slate-400 text-[9.5px]" data-i18n="altitudeLabel">표면 고도</div>
           <div id="flight-altitude" class="font-extrabold text-emerald-300 truncate">12,400 km</div>
         </div>
-        <div class="rounded-xl bg-slate-900/75 border border-slate-700/60 px-2 py-1 col-span-2 flex items-center justify-between">
+        <div class="rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1 col-span-2 flex items-center justify-between">
           <span class="text-slate-400" data-i18n="craftVelLabel">현재 비행 속도</span>
           <span id="flight-vel-readout" class="font-bold text-amber-200">0.0 km/s (정지 호버링)</span>
         </div>
       </div>
     </section>
   </div>
-
-  <!-- RIGHT ASTRONOMICAL INFO CARD -->
-  <aside id="info-card" class="hidden sm:block fixed top-[68px] right-2.5 z-20 w-[calc(100vw-20px)] sm:w-76 max-h-[46vh] overflow-y-auto no-scrollbar glass rounded-2xl p-3.5 transition-all duration-300">
-    <div class="flex items-start justify-between gap-2 mb-1.5">
-      <div>
-        <span id="info-category" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 mb-1">항성 (G2V)</span>
-        <h2 id="info-name" class="text-base font-extrabold text-white leading-tight">태양 (Sun)</h2>
-      </div>
-      <button id="btn-close-info" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center">✕</button>
-    </div>
-    <p id="info-desc" class="text-[11px] text-slate-300 leading-relaxed mb-2.5"></p>
-    <div id="info-stats" class="grid grid-cols-2 gap-1.5 text-[11px]"></div>
-  </aside>
-
-  <!-- Reopen Info Button -->
-  <button id="btn-open-info" class="sm:hidden fixed top-[68px] right-2.5 z-20 glass px-3 py-2 rounded-xl text-xs font-semibold text-sky-200 hover:bg-sky-600/60 transition">
-    ℹ️ <span data-i18n="info">천체 정보</span>
-  </button>
 
   <!-- BOTTOM HUD: FLIGHT SPEED + FLIGHT PAD (FREE-ROAM) + REAL SPEED BADGE + TIME SPEED + TARGET DOCK -->
   <footer class="fixed bottom-2.5 left-2.5 right-2.5 z-30 flex flex-col items-center gap-1.5 pointer-events-none">
@@ -1335,6 +1354,25 @@
               });
             }
 
+            if (p.id === 'mars') {
+              const mMoons = [
+                { id: 'phobos', nameKo: '포보스', nameEn: 'Phobos', r: 0.11, realKm: 11, d: 1.45, days: 0.32, col: 0xa8a29e },
+                { id: 'deimos', nameKo: '데이모스', nameEn: 'Deimos', r: 0.09, realKm: 6, d: 2.05, days: 1.26, col: 0xd6d3d1 }
+              ];
+              mMoons.forEach((mm, i) => {
+                const m = new THREE.Mesh(
+                  new THREE.SphereGeometry(mm.r, 12, 12),
+                  new THREE.MeshStandardMaterial({ color: mm.col, roughness: 0.9 })
+                );
+                bodyGroup.add(m);
+                moons.push({ mesh: m, dist: mm.d, periodDays: mm.days, angle: i * 2.1 });
+                collisionBodies.push({
+                  id: mm.id, nameKo: mm.nameKo, nameEn: mm.nameEn,
+                  object3D: m, radius: mm.r, realRadiusKm: mm.realKm, margin: 0.12
+                });
+              });
+            }
+
             if (p.id === 'saturn') {
               const ringGeo = new THREE.RingGeometry(p.radius * 1.32, p.radius * 2.45, 72);
               const pos = ringGeo.attributes.position;
@@ -1375,6 +1413,19 @@
               );
               uRing.rotation.y = Math.PI / 2;
               bodyGroup.add(uRing);
+            }
+
+            if (p.id === 'neptune') {
+              const triton = new THREE.Mesh(
+                new THREE.SphereGeometry(0.26, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.85 })
+              );
+              bodyGroup.add(triton);
+              moons.push({ mesh: triton, dist: 3.6, periodDays: -5.88, angle: 1.2 });
+              collisionBodies.push({
+                id: 'triton', nameKo: '트리톤', nameEn: 'Triton',
+                object3D: triton, radius: 0.26, realRadiusKm: 1353, margin: 0.14
+              });
             }
           }
 
@@ -2029,6 +2080,48 @@
       // =========================================================================
       let focusedId = 'sun';
       let isOverview = true;
+      let isInfoCardOpen = true;
+      let isInfoCardMinimized = false;
+      let isGalacticHudCollapsed = false;
+
+      function setInfoCardOpen(open) {
+        isInfoCardOpen = !!open;
+        const card = document.getElementById('info-card');
+        const reopenBtn = document.getElementById('btn-reopen-info');
+        if (card) {
+          card.style.display = isInfoCardOpen ? 'block' : 'none';
+        }
+        if (reopenBtn) {
+          reopenBtn.style.display = isInfoCardOpen ? 'none' : 'inline-flex';
+        }
+      }
+
+      function setInfoCardMinimized(minimized) {
+        isInfoCardMinimized = !!minimized;
+        const body = document.getElementById('info-card-body');
+        const minBtn = document.getElementById('btn-minimize-info');
+        if (body) {
+          body.style.display = isInfoCardMinimized ? 'none' : 'block';
+        }
+        if (minBtn) {
+          minBtn.textContent = isInfoCardMinimized ? '+' : '−';
+          minBtn.title = isInfoCardMinimized
+            ? (currentLang === 'ko' ? '펼치기' : 'Expand')
+            : (currentLang === 'ko' ? '접기' : 'Minimize');
+        }
+      }
+
+      function setGalacticHudCollapsed(collapsed) {
+        isGalacticHudCollapsed = !!collapsed;
+        const body = document.getElementById('galactic-hud-body');
+        const toggleBtn = document.getElementById('btn-toggle-gal-hud');
+        if (body) {
+          body.style.display = isGalacticHudCollapsed ? 'none' : 'grid';
+        }
+        if (toggleBtn) {
+          toggleBtn.textContent = isGalacticHudCollapsed ? '+' : '−';
+        }
+      }
 
       const camState = {
         theta: 1.05,
@@ -2064,8 +2157,7 @@
 
         updateInfoCard(entry);
         if (openCard !== false) {
-          document.getElementById('info-card').classList.remove('hidden');
-          document.getElementById('btn-open-info').classList.add('hidden');
+          setInfoCardOpen(true);
         }
         highlightActiveUI();
       }
@@ -2395,8 +2487,8 @@
         const stats = isKo ? d.statsKo : d.statsEn;
         stats.forEach(([k, v]) => {
           const box = document.createElement('div');
-          box.className = 'rounded-xl bg-slate-900/70 border border-slate-700/60 px-2 py-1.5';
-          box.innerHTML = `<div class="text-[10px] text-slate-400">${k}</div><div class="text-[11px] font-bold text-white mt-0.5">${v}</div>`;
+          box.className = 'rounded-lg bg-slate-900/75 border border-slate-700/60 px-1.5 py-1';
+          box.innerHTML = `<div class="text-[9.5px] text-slate-400 leading-tight">${k}</div><div class="text-[10.5px] font-bold text-white leading-tight mt-0.5 truncate">${v}</div>`;
           statsEl.appendChild(box);
         });
       }
@@ -2557,14 +2649,44 @@
         updateVRHudTexture();
       });
 
-      document.getElementById('btn-close-info').addEventListener('click', () => {
-        document.getElementById('info-card').classList.add('hidden');
-        document.getElementById('btn-open-info').classList.remove('hidden');
-      });
+      // Explicit Close ('✕'), Minimize/Expand ('−'/' +'), and Reopen ('ℹ️ 정보') handlers
+      // Stop propagation on pointerdown/touchend/click so 3D canvas orbit controls never intercept
+      const closeInfoBtn = document.getElementById('btn-close-info');
+      const handleCloseInfo = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setInfoCardOpen(false);
+      };
+      closeInfoBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      closeInfoBtn.addEventListener('touchend', handleCloseInfo);
+      closeInfoBtn.addEventListener('click', handleCloseInfo);
 
-      document.getElementById('btn-open-info').addEventListener('click', () => {
-        document.getElementById('info-card').classList.remove('hidden');
-        document.getElementById('btn-open-info').classList.add('hidden');
+      const minInfoBtn = document.getElementById('btn-minimize-info');
+      const handleMinimizeInfo = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setInfoCardMinimized(!isInfoCardMinimized);
+      };
+      minInfoBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      minInfoBtn.addEventListener('touchend', handleMinimizeInfo);
+      minInfoBtn.addEventListener('click', handleMinimizeInfo);
+
+      const reopenInfoBtn = document.getElementById('btn-reopen-info');
+      const handleReopenInfo = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setInfoCardOpen(true);
+        setInfoCardMinimized(false);
+      };
+      reopenInfoBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      reopenInfoBtn.addEventListener('touchend', handleReopenInfo);
+      reopenInfoBtn.addEventListener('click', handleReopenInfo);
+
+      const toggleGalBtn = document.getElementById('btn-toggle-gal-hud');
+      toggleGalBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      toggleGalBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setGalacticHudCollapsed(!isGalacticHudCollapsed);
       });
 
       document.querySelectorAll('.speed-btn').forEach(btn => {
@@ -2626,6 +2748,7 @@
         else if (k === 'x' || k === 'b') { emergencyBrake(); }
         else if (e.key === '[') { setFlightSpeed(flightSpeedMultiplier - 0.5); }
         else if (e.key === ']') { setFlightSpeed(flightSpeedMultiplier + 0.5); }
+        else if (e.key === 'Escape' && isInfoCardOpen) { setInfoCardOpen(false); }
       });
 
       window.addEventListener('keyup', (e) => {
